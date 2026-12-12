@@ -1,0 +1,20 @@
+{
+  "name": "الشيخ شعبان — رياد الصالحين",
+  "short_name": "الشيخ شعبان",
+  "description": "جلاليب رجالية، زي محجبات، هدايا حج وعمرة وجميع الملابس الإسلامية — منذ 1995.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FBF8F3",
+  "theme_color": "#171717",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
