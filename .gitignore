@@ -4,6 +4,7 @@ out/
 build/
 dist/
 coverage/
+generated/prisma/
 
 .env
 .env.*
