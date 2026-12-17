@@ -1,0 +1,24 @@
+
+services:
+  db:
+    image: postgres:17
+    container_name: shikh-shaban-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: shikh_shaban_store
+      POSTGRES_USER: shikh_shaban_app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.db}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - shikh_shaban_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U shikh_shaban_app -d shikh_shaban_store
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  shikh_shaban_data:
