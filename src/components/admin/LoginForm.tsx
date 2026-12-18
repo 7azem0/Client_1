@@ -64,9 +64,9 @@ export default function AdminLoginForm() {
         {loading ? "جارٍ الدخول..." : "دخول لوحة التحكم"}
       </button>
       <p className="text-center text-[11px] leading-5 text-ink/45">
-        كلمة المرور الافتراضية للعرض:{" "}
+        كلمة المرور تُضبط عبر متغير البيئة{" "}
         <code className="rounded bg-sand px-1.5 py-0.5 font-bold text-gold-dark" dir="ltr">
-          noor2026
+          ADMIN_PASSWORD
         </code>
       </p>
     </form>
