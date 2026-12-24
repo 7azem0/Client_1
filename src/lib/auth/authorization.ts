@@ -51,7 +51,7 @@ export async function requireAdmin() {
   const user = await getCurrentUser();
 
   if (!user || user.role !== "ADMIN") {
-    redirect("/admin/login");
+    redirect("/login");
   }
 
   return user;

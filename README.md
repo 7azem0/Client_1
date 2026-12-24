@@ -34,6 +34,7 @@ Start PostgreSQL and apply migrations — two options:
 docker compose up -d db
 npm run db:check            # verifies the connection
 npm run db:migrate          # applies prisma/migrations
+npm run db:seed             # loads the catalog (categories + products)
 
 # Option B: an external/managed Postgres
 # just point DATABASE_URL at it and run `npm run db:migrate`
@@ -58,9 +59,20 @@ the storefront, search, cart, checkout, order tracking, and the admin panel.
 
 ## Admin panel
 
-- URL: **http://localhost:3000/admin**
-- Default password: **`noor2026`** — **change it before going live** via the
-  `ADMIN_PASSWORD` env var (`.env.local` or process env).
+- URL: **http://localhost:3000/admin** (redirects to `/admin/login`)
+- Admins are **database accounts now** (no `ADMIN_PASSWORD` env var):
+  1. Register a normal account at `/register`
+  2. Promote it (from the project folder):
+
+     ```bash
+     # Git Bash
+     export ADMIN_EMAIL="your-account-email@example.com"
+     export CONFIRM_ADMIN_PROMOTION="YES"
+     npm run admin:promote
+     unset ADMIN_EMAIL CONFIRM_ADMIN_PROMOTION
+     ```
+  3. Log in at `/admin/login` with that account's email/phone + password
+- Full Arabic walkthrough: **[ADMIN_SETUP_AR.md](./ADMIN_SETUP_AR.md)**
 
 ## Customer accounts
 
@@ -174,8 +186,7 @@ tables via Prisma — see `prisma/schema.prisma`.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DATABASE_URL` | — (unset = no accounts) | PostgreSQL connection string for customer accounts |
-| `ADMIN_PASSWORD` | `noor2026` | admin panel password — **change it** |
+| `DATABASE_URL` | — (unset = no accounts) | PostgreSQL connection string for customer accounts + catalog |
 | `SITE_URL` | `https://noor-store.example` | canonical URL for sitemap/SEO/JSON-LD |
 | `POSTGRES_PASSWORD` | — | docker-compose only: Postgres password (`.env`) |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` | — | real email sending (see below) |
@@ -184,7 +195,6 @@ Example (`.env.local`):
 
 ```
 DATABASE_URL=postgresql://shikh_shaban_app:secret@127.0.0.1:5432/shikh_shaban_store
-ADMIN_PASSWORD=change-me
 SITE_URL=https://yourdomain.com
 ```
 
@@ -215,6 +225,8 @@ Meta WhatsApp Business Cloud API in `src/lib/mailer.ts`.
 
 - Full Arabic RTL storefront: home, catalog with filters + sort, search, PDP, cart, checkout
 - **Customer accounts**: register / login / account page (scrypt + Postgres sessions)
+- **Admin suite** (DB-based admin login): product CRUD with variants & stock, order management, customer accounts (activate/disable), **review moderation**, **homepage banners**, **store settings** (free-shipping threshold, shipping fees, payment methods) — see [ADMIN_SETUP_AR.md](./ADMIN_SETUP_AR.md)
+- **Product catalog in PostgreSQL** (authoritative) with compatibility sync to `data/products.json` for checkout; `npm run db:seed` loads the initial catalog
 - **Product search** with Arabic normalization (أ/إ/آ → ا, ة →ه) in the header
 - Guest checkout with Egyptian phone validation, 27 governorates, COD/InstaPay/wallet/card options
 - **Server-side order integrity**: prices recomputed from the catalog, stock enforced & decremented, order rate limiting

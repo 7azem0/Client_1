@@ -1,73 +1,55 @@
 "use client";
 
 import { useState } from "react";
-import { writeAdminToken } from "./AdminGuard";
 
 export default function AdminLoginForm() {
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setLoading(true);
     setError("");
     try {
-      const res = await fetch("/api/admin/login", {
+      const response = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ identifier, password }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        throw new Error(data.error || "فشل تسجيل الدخول");
-      }
-      // Persist the token: localStorage + JS-written cookie (works even if
-      // the proxy strips Set-Cookie headers), then do a full page load so
-      // the server layout sees the session.
-      writeAdminToken(data.token);
-      window.location.href = "/admin";
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "حدث خطأ");
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.error || "فشل تسجيل الدخول");
+      window.location.assign("/admin");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "حدث خطأ غير متوقع.");
       setLoading(false);
     }
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-4" dir="rtl">
       <div>
-        <label className="label" htmlFor="admin-pass">
-          كلمة مرور المدير
-        </label>
-        <input
-          id="admin-pass"
-          type="password"
-          className="input"
-          dir="ltr"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="••••••••"
-          required
-        />
+        <label className="label" htmlFor="admin-identifier">البريد الإلكتروني أو رقم الهاتف</label>
+        <input id="admin-identifier" className="input" dir="ltr" type="text"
+          autoComplete="username" value={identifier}
+          onChange={(event) => setIdentifier(event.target.value)}
+          required maxLength={254} />
       </div>
-      {error && (
-        <div className="rounded-xl bg-red-50 p-3 text-xs font-bold text-red-600">
-          {error}
-        </div>
-      )}
-      <button
-        type="submit"
-        disabled={loading}
-        className="btn-primary w-full disabled:opacity-50"
-      >
-        {loading ? "جارٍ الدخول..." : "دخول لوحة التحكم"}
+      <div>
+        <label className="label" htmlFor="admin-password">كلمة المرور</label>
+        <input id="admin-password" className="input" dir="ltr" type="password"
+          autoComplete="current-password" value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          required maxLength={128} />
+      </div>
+      {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-xs font-bold text-red-700">{error}</div>}
+      <button type="submit" disabled={loading}
+        className="btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50">
+        {loading ? "جارٍ التحقق..." : "دخول لوحة التحكم"}
       </button>
       <p className="text-center text-[11px] leading-5 text-ink/45">
-        كلمة المرور تُضبط عبر متغير البيئة{" "}
-        <code className="rounded bg-sand px-1.5 py-0.5 font-bold text-gold-dark" dir="ltr">
-          ADMIN_PASSWORD
-        </code>
+        الدخول متاح للحسابات التي تم تعيين صلاحية المدير لها مسبقًا.
       </p>
     </form>
   );

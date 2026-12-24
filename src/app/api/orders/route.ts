@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getStoreCheckoutSettings } from "@/lib/store-settings";
 import {
   getProducts,
   pushNotifications,
@@ -67,9 +68,6 @@ function recordOrder(ip: string): void {
   entry.count += 1;
 }
 
-const FREE_SHIPPING_THRESHOLD = 1500;
-const FLAT_SHIPPING = 75;
-
 export async function POST(req: Request) {
   const ip = clientIp(req);
   if (ordersBlocked(ip)) {
@@ -90,6 +88,10 @@ export async function POST(req: Request) {
   }
 
   const { customer, items } = body;
+  const storeSettings = await getStoreCheckoutSettings();
+  if (!storeSettings.paymentMethods.some((method) => method.id === customer?.payment)) {
+    return NextResponse.json({ ok: false, error: "طريقة الدفع المختارة غير متاحة حاليًا." }, { status: 400 });
+  }
   if (
     !customer?.name?.trim() ||
     !customer?.phone?.trim() ||
@@ -185,7 +187,9 @@ export async function POST(req: Request) {
     0
   );
   const shipping =
-    subtotal === 0 || subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : FLAT_SHIPPING;
+    subtotal === 0 || subtotal >= storeSettings.shipping.freeShippingThreshold
+      ? 0
+      : storeSettings.shipping.flatShipping;
   const total = subtotal + shipping;
 
   const orderNumber = `NOOR-${Date.now().toString(36).toUpperCase()}-${Math.floor(

@@ -8,7 +8,7 @@ import {
   type OrderStatus,
 } from "@/lib/db";
 import { formatPrice } from "@/lib/products";
-import { requireAdmin } from "@/lib/requireAdmin";
+import { requireAdmin } from "@/lib/auth/authorization";
 import OrderActions from "@/components/admin/OrderActions";
 import PrintButton from "@/components/admin/PrintButton";
 

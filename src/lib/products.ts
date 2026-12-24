@@ -1,4 +1,10 @@
-export type CategoryId = "thobes" | "abayas" | "shoes" | "accessories" | "gifts";
+
+export type ProductVariant = {
+  id: string;
+  size: string | null;
+  color: string | null;
+  stock: number;
+};
 
 export type Product = {
   id: string;
@@ -8,7 +14,7 @@ export type Product = {
   description: string;
   price: number;
   compareAtPrice?: number;
-  category: CategoryId;
+  category: string;
   image: string | null;
   sizes?: string[];
   colors?: string[];
@@ -16,13 +22,45 @@ export type Product = {
   stock: number;
   rating: number;
   reviews: number;
+  variants?: ProductVariant[];
 };
 
-export const categories: { id: CategoryId; name: string; desc: string; image: string | null }[] = [
-  { id: "thobes", name: "الثياب الرجالية", desc: "ثياب ودشداشة بخامة فاخرة", image: "/products/blue-thobe.jpg" },
-  { id: "abayas", name: "العبايات", desc: "عبايات أنيقة لكل المناسبات", image: "/products/abaya.jpg" },
-  { id: "shoes", name: "الأحذية", desc: "جلد طبيعي بتفصيل يدوي", image: "/products/babouche.jpg" },
-  { id: "accessories", name: "الإكسسوارات", desc: "مسبحة وعدّاد أصابع رقمي", image: "/products/tasbih.jpg" },
+export type CategoryId =
+  | "thobes"
+  | "abayas"
+  | "shoes"
+  | "accessories";
+
+export const categories: {
+  id: CategoryId;
+  name: string;
+  desc: string;
+  image: string | null;
+}[] = [
+  {
+    id: "thobes",
+    name: "الثياب الرجالية",
+    desc: "ثياب ودشداشة بخامة فاخرة",
+    image: "/products/blue-thobe.jpg",
+  },
+  {
+    id: "abayas",
+    name: "العبايات",
+    desc: "عبايات أنيقة لكل المناسبات",
+    image: "/products/abaya.jpg",
+  },
+  {
+    id: "shoes",
+    name: "الأحذية",
+    desc: "جلد طبيعي بتفصيل يدوي",
+    image: "/products/babouche.jpg",
+  },
+  {
+    id: "accessories",
+    name: "الإكسسوارات",
+    desc: "مسبحة وعدّاد أصابع رقمي",
+    image: "/products/tasbih.jpg",
+  },
 ];
 
 export const products: Product[] = [
@@ -82,7 +120,7 @@ export const products: Product[] = [
     name: "عدّاد الأصابع الرقمي",
     subtitle: "شاشة رقمية — عدّ حتى 99999",
     description:
-      "عدّاد أصابع رقمي خفيف بشاشة واضحة وعدّاد حتى 99999، مثالي للذكر والتسبيح أثناء السفر أو في الصلاة. متوفر بหลาก ألوان.",
+      "عدّاد أصابع رقمي خفيف بشاشة واضحة وعدّاد حتى 99999، مثالي للذكر والتسبيح أثناء السفر أو في الصلاة. متوفر بألوان متعددة.",
     price: 120,
     compareAtPrice: 160,
     category: "accessories",
@@ -158,18 +196,23 @@ export const products: Product[] = [
 ];
 
 export function getProduct(slug: string): Product | undefined {
-  return products.find((p) => p.slug === slug);
+  return products.find((product) => product.slug === slug);
 }
 
 export function getFeatured(): Product[] {
-  return products.filter((p) => p.featured);
+  return products.filter((product) => product.featured);
 }
 
 export function getByCategory(category: string): Product[] {
-  if (!category || category === "all") return products;
-  return products.filter((p) => p.category === category);
+  if (!category || category === "all") {
+    return products;
+  }
+
+  return products.filter((product) => product.category === category);
 }
 
 export function formatPrice(n: number): string {
-  return new Intl.NumberFormat("ar-EG", { maximumFractionDigits: 0 }).format(n);
+  return new Intl.NumberFormat("ar-EG", {
+    maximumFractionDigits: 0,
+  }).format(n);
 }

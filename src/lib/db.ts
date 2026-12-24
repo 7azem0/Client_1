@@ -24,7 +24,6 @@ const DATA_DIR = path.join(process.cwd(), "data");
 const PRODUCTS_FILE = path.join(DATA_DIR, "products.json");
 const ORDERS_FILE = path.join(DATA_DIR, "orders.json");
 const NOTIFS_FILE = path.join(DATA_DIR, "notifications.json");
-const SESSIONS_FILE = path.join(DATA_DIR, "sessions.json");
 
 /* --------------------------- Helpers ---------------------------- */
 
@@ -249,13 +248,18 @@ export type Review = {
   rating: number; // 1..5
   comment: string;
   createdAt: string;
+  status?: "PENDING" | "APPROVED" | "REJECTED";
 };
 
 const REVIEWS_FILE = path.join(DATA_DIR, "reviews.json");
 
 export async function getReviews(slug?: string): Promise<Review[]> {
   const list = await readJson<Review[]>(REVIEWS_FILE, []);
-  const filtered = slug ? list.filter((r) => r.slug === slug) : list;
+  const normalized = list.map((review) => ({
+    ...review,
+    status: review.status ?? ("APPROVED" as const),
+  }));
+  const filtered = slug ? normalized.filter((r) => r.slug === slug) : normalized;
   return filtered.sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
 }
 
@@ -267,43 +271,21 @@ export async function addReview(
     id: uid(),
     createdAt: new Date().toISOString(),
     ...review,
+    status: "PENDING",
   };
   await writeJson(REVIEWS_FILE, [...list, full]);
   return full;
 }
 
-/* --------------------------- Sessions --------------------------- */
 
-type Session = { token: string; createdAt: string };
-
-export async function createSession(): Promise<string> {
-  const token = crypto.randomBytes(24).toString("hex");
-  const sessions = await readJson<Session[]>(SESSIONS_FILE, []);
-  sessions.push({ token, createdAt: new Date().toISOString() });
-  await writeJson(SESSIONS_FILE, sessions);
-  return token;
-}
-
-export async function validSession(token: string | undefined | null): Promise<boolean> {
-  if (!token) return false;
-  const sessions = await readJson<Session[]>(SESSIONS_FILE, []);
-  const s = sessions.find((x) => x.token === token);
-  if (!s) return false;
-  return Date.now() - Date.parse(s.createdAt) < 7 * 24 * 3600 * 1000;
-}
-
-export async function deleteSession(token: string | undefined | null): Promise<void> {
-  if (!token) return;
-  const sessions = await readJson<Session[]>(SESSIONS_FILE, []);
-  await writeJson(
-    SESSIONS_FILE,
-    sessions.filter((x) => x.token !== token)
-  );
-}
-
-export function checkPassword(password: string): boolean {
-  const expected = process.env.ADMIN_PASSWORD ?? "noor2026";
-  const a = crypto.createHash("sha256").update(password).digest();
-  const b = crypto.createHash("sha256").update(expected).digest();
-  return crypto.timingSafeEqual(a, b);
+export async function moderateReview(
+  id: string,
+  status: "APPROVED" | "REJECTED"
+): Promise<boolean> {
+  const list = await readJson<Review[]>(REVIEWS_FILE, []);
+  const index = list.findIndex((review) => review.id === id);
+  if (index < 0) return false;
+  list[index] = { ...list[index], status };
+  await writeJson(REVIEWS_FILE, list);
+  return true;
 }

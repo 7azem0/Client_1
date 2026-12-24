@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getOrders, STATUS_AR, type OrderStatus } from "@/lib/db";
 import { formatPrice } from "@/lib/products";
-import { requireAdmin } from "@/lib/requireAdmin";
+import { requireAdmin } from "@/lib/auth/authorization";
 
 const statusStyles: Record<OrderStatus, string> = {
   PENDING_PAYMENT: "bg-amber-100 text-amber-800",

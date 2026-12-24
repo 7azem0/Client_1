@@ -11,7 +11,9 @@
     "db:migrate": "prisma migrate deploy",
     "db:studio": "prisma studio",
     "db:check": "tsx scripts/test-db.ts",
-    "test:auth": "tsx scripts/test-auth.ts"
+    "db:seed": "tsx scripts/seed-catalog.ts",
+    "test:auth": "tsx scripts/test-auth.ts",
+    "admin:promote": "tsx scripts/promote-admin.ts"
   },
   "dependencies": {
     "@fontsource/cairo": "^5.1.0",

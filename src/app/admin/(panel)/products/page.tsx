@@ -1,51 +1,57 @@
-import { getProducts } from "@/lib/db";
-import { requireAdmin } from "@/lib/requireAdmin";
-import ProductStockRow from "@/components/admin/ProductStockRow";
+import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/auth/authorization";
+import AdminProductsManager from "@/components/admin/AdminProductsManager";
+
+export const dynamic = "force-dynamic";
 
 export default async function AdminProductsPage() {
   await requireAdmin();
-  const products = await getProducts();
+  const [records, categories] = await Promise.all([
+    prisma.product.findMany({
+      where: { archivedAt: null },
+      include: {
+        images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
+        variants: { orderBy: [{ size: "asc" }, { color: "asc" }] },
+        categories: { include: { category: true } },
+      },
+      orderBy: [{ updatedAt: "desc" }],
+    }),
+    prisma.category.findMany({
+      where: { isActive: true },
+      select: { id: true, name: true, slug: true },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    }),
+  ]);
+
+  const products = records.map((product) => ({
+    id: product.id,
+    name: product.name,
+    slug: product.slug,
+    price: Number(product.price),
+    featured: product.featured,
+    visibility: product.visibility,
+    archivedAt: product.archivedAt?.toISOString() ?? null,
+    images: product.images.map((image) => ({ url: image.url })),
+    variants: product.variants.map((variant) => ({
+      id: variant.id, size: variant.size, color: variant.color, stock: variant.stock,
+    })),
+    categories: product.categories.map((item) => ({
+      category: { name: item.category.name, slug: item.category.slug },
+    })),
+  }));
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-black">المنتجات والمخزون</h1>
+      <header>
+        <h1 className="text-2xl font-black">إدارة المنتجات والمخزون</h1>
         <p className="mt-1 text-sm text-ink/55">
-          {products.length} منتج — عدّل المخزون والسعر والميزة مباشرة
+          إدارة كتالوج قاعدة البيانات: إضافة المنتجات وتعديل السعر والصورة والمخزون والظهور بالمتجر.
         </p>
-      </div>
-
-      <div className="overflow-x-auto rounded-2xl bg-white shadow-card">
-        <table className="w-full min-w-[720px] text-right text-xs">
-          <thead className="bg-sand/60 text-[11px] font-black text-ink/60">
-            <tr>
-              <th className="px-4 py-3">المنتج</th>
-              <th className="px-4 py-3">المخزون</th>
-              <th className="px-4 py-3">السعر (ج.م)</th>
-              <th className="px-4 py-3">مميز</th>
-              <th className="px-4 py-3"></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-stone-100">
-            {products.map((p) => (
-              <ProductStockRow
-                key={p.id}
-                id={p.id}
-                name={p.name}
-                slug={p.slug}
-                stock={p.stock}
-                price={p.price}
-                featured={p.featured}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <p className="text-[11px] leading-5 text-ink/45">
-        التغييرات تنعكس فورًا على صفحات المتجر (المخزون يُقرأ من الخادم في كل
-        طلب).
-      </p>
+        <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-900">
+          تنبيه: مسار إنشاء الطلب الحالي ما زال يخصم المخزون من ملف التوافق JSON، وليس من متغيرات المخزون في PostgreSQL. راجع المخزون بعد الطلبات؛ ترحيل دورة الطلب والمخزون بالكامل إلى قاعدة البيانات ما زال مطلوبًا قبل النشر.
+        </p>
+      </header>
+      <AdminProductsManager products={products} categories={categories} />
     </div>
   );
 }
