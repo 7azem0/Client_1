@@ -36,11 +36,11 @@ const governorates = [
   "الوادي الجديد",
 ];
 
-const paymentMethods = [
-  { id: "cod", label: "الدفع عند الاستلام", hint: "ادفع نقدًا عند وصول الطلب" },
-  { id: "vodafone", label: "فودافون كاش", hint: "تحويل عبر المحفظة" },
-  { id: "instapay", label: "إنستاباي", hint: "تحويل فوري" },
-  { id: "card", label: "بطاقة بنكية", hint: "فيزا / ماستركارد (تجريبي)" },
+const defaultPaymentMethods = [
+  { id: "cod", label: "الدفع عند الاستلام", hint: "ادفع نقدًا عند وصول الطلب", enabled: true },
+  { id: "vodafone", label: "فودافون كاش", hint: "تحويل عبر المحفظة", enabled: true },
+  { id: "instapay", label: "إنستاباي", hint: "تحويل فوري", enabled: true },
+  { id: "card", label: "بطاقة بنكية", hint: "فيزا / ماستركارد (تجريبي)", enabled: true },
 ];
 
 export default function CheckoutPage() {
@@ -51,8 +51,9 @@ export default function CheckoutPage() {
   // Cart comes from localStorage (absent during SSR) — skeleton until mount
   // prevents a server/client hydration mismatch.
   const [mounted, setMounted] = useState(false);
+  const [shippingConfig, setShippingConfig] = useState({ freeShippingThreshold: 1500, flatShipping: 75 });
+  const [paymentMethods, setPaymentMethods] = useState(defaultPaymentMethods);
   useEffect(() => setMounted(true), []);
-
   const [form, setForm] = useState({
     name: "",
     phone: "",
@@ -62,11 +63,28 @@ export default function CheckoutPage() {
     notes: "",
     payment: "cod",
   });
+  useEffect(() => {
+    let active = true;
+    fetch("/api/store-settings", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((settings) => {
+        if (!active || !settings) return;
+        if (settings.shipping) setShippingConfig(settings.shipping);
+        if (Array.isArray(settings.paymentMethods) && settings.paymentMethods.length) {
+          setPaymentMethods(settings.paymentMethods);
+          setForm((current) => settings.paymentMethods.some((method: { id: string }) => method.id === current.payment)
+            ? current : { ...current, payment: settings.paymentMethods[0].id });
+        }
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const subtotal = items.reduce((sum, i) => sum + i.price * i.qty, 0);
-  const shipping = subtotal >= 1500 ? 0 : 75;
+  const shipping = subtotal >= shippingConfig.freeShippingThreshold ? 0 : shippingConfig.flatShipping;
   const total = subtotal + shipping;
 
   async function handleSubmit(e: React.FormEvent) {
@@ -292,7 +310,7 @@ export default function CheckoutPage() {
               طريقة الدفع
             </h2>
             <div className="grid gap-3 sm:grid-cols-2">
-              {paymentMethods.map((m) => (
+              {paymentMethods.filter((m) => m.enabled).map((m) => (
                 <label
                   key={m.id}
                   className={`cursor-pointer rounded-xl border-2 p-4 transition ${

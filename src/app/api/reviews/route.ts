@@ -33,7 +33,7 @@ function record(ip: string): void {
 
 export async function GET(req: Request) {
   const slug = new URL(req.url).searchParams.get("slug") ?? undefined;
-  const list = await getReviews(slug);
+  const list = (await getReviews(slug)).filter((review) => review.status === "APPROVED");
   return NextResponse.json({ ok: true, reviews: list });
 }
 

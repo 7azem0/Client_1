@@ -1,7 +1,7 @@
 
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { requireCustomer } from "@/lib/auth/authorization";
+import { requireAuthenticatedUser } from "@/lib/auth/authorization";
 import { formatPrice } from "@/lib/products";
 import LogoutButton from "@/components/auth/LogoutButton";
 
@@ -39,7 +39,7 @@ export const metadata = {
 };
 
 export default async function AccountPage() {
-  const user = await requireCustomer();
+  const user = await requireAuthenticatedUser();
 
   const orders = await prisma.order.findMany({
     where: {
@@ -61,7 +61,9 @@ export default async function AccountPage() {
     <main className="mx-auto w-full max-w-5xl px-4 py-10 sm:py-14">
       {/* Page heading */}
       <div className="mb-8">
-        <span className="section-kicker">حساب العميل</span>
+        <span className="section-kicker">
+          {user.role === "ADMIN" ? "حساب المدير" : "حساب عميل"}
+        </span>
 
         <h1 className="section-title mt-2">
           أهلاً، {user.fullName}
@@ -76,9 +78,7 @@ export default async function AccountPage() {
       <section className="card mb-8 p-6 sm:p-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-black">البيانات الشخصية</h2>
-          <span className="rounded-full bg-sand px-3 py-1 text-xs font-bold text-gold-dark">
-            حساب عميل
-          </span>
+          {user.role === "ADMIN" ? "حساب المدير" : "حساب عميل"}
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2">

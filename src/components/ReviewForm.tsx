@@ -42,7 +42,7 @@ export default function ReviewForm({ slug }: { slug: string }) {
   if (state === "done") {
     return (
       <div className="rounded-2xl bg-green-50 p-5 text-sm font-bold text-green-700">
-        ✓ شكرًا لك! تم استلام رأيك وسيظهر بعد لحظات.
+        ✓ شكرًا لك! تم استلام رأيك وسيظهر بعد مراجعته واعتماده.
       </div>
     );
   }

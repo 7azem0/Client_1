@@ -25,7 +25,6 @@ services:
       - "3000:3000"
     environment:
       DATABASE_URL: postgresql://shikh_shaban_app:${POSTGRES_PASSWORD}@db:5432/shikh_shaban_store
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-noor2026}
       SITE_URL: ${SITE_URL:-http://localhost:3000}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-}

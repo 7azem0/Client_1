@@ -1,20 +1,11 @@
 import { NextResponse } from "next/server";
-import { validSession } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth/current-user";
 
-/**
- * Returns auth state. Accepts:
- * - noor_admin cookie (primary)
- * - Authorization: Bearer <token> (fallback for environments where cookies are blocked)
- */
-export async function GET(req: Request) {
-  const cookieToken = req.headers
-    .get("cookie")
-    ?.match(/noor_admin=([^;]+)/)?.[1];
-  const bearer =
-    req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? undefined;
-
-  const ok =
-    (await validSession(cookieToken)) || (await validSession(bearer));
-
-  return NextResponse.json({ ok });
+export async function GET() {
+  const user = await getCurrentUser();
+  const ok = user?.role === "ADMIN" && user.isActive;
+  return NextResponse.json({
+    ok: Boolean(ok),
+    user: ok ? { id: user.id, fullName: user.fullName, email: user.email } : null,
+  });
 }

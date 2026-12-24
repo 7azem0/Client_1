@@ -1,5 +1,5 @@
 import { getNotifications } from "@/lib/db";
-import { requireAdmin } from "@/lib/requireAdmin";
+import { requireAdmin } from "@/lib/auth/authorization";
 import NotificationActions from "@/components/admin/NotificationActions";
 import type { Notification } from "@/lib/orderState";
 

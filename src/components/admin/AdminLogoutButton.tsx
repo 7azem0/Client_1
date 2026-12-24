@@ -1,23 +1,24 @@
 "use client";
 
-import { clearAdminToken } from "./AdminGuard";
+import { useState } from "react";
 
 export default function AdminLogoutButton() {
+  const [busy, setBusy] = useState(false);
+
+  async function logout() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fetch("/api/admin/logout", { method: "POST" });
+    } finally {
+      window.location.assign("/admin/login");
+    }
+  }
+
   return (
-    <button
-      type="button"
-      onClick={async () => {
-        clearAdminToken();
-        try {
-          await fetch("/api/admin/logout", { method: "POST" });
-        } catch {
-          /* ignore — local token already cleared */
-        }
-        window.location.href = "/admin/login";
-      }}
-      className="rounded-full bg-ink px-4 py-2 text-xs font-black text-cream transition hover:bg-red-600"
-    >
-      خروج
+    <button type="button" onClick={logout} disabled={busy}
+      className="rounded-full bg-ink px-4 py-2 text-xs font-black text-cream transition hover:bg-red-600 disabled:opacity-50">
+      {busy ? "جارٍ الخروج..." : "خروج"}
     </button>
   );
 }

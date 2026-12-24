@@ -1,14 +1,40 @@
+
 import { NextResponse } from "next/server";
-import { getProduct } from "@/lib/db";
+import {
+  getCatalogProduct,
+  getCatalogReviews,
+} from "@/lib/catalog";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(
-  _req: Request,
-  ctx: { params: Promise<{ slug: string }> }
+  _request: Request,
+  context: { params: Promise<{ slug: string }> }
 ) {
-  const { slug } = await ctx.params;
-  const product = await getProduct(slug);
-  if (!product) {
-    return NextResponse.json({ ok: false, error: "not found" }, { status: 404 });
+  try {
+    const { slug } = await context.params;
+    const product = await getCatalogProduct(slug);
+
+    if (!product) {
+      return NextResponse.json(
+        { ok: false, error: "المنتج غير موجود" },
+        { status: 404 }
+      );
+    }
+
+    const reviews = await getCatalogReviews(slug);
+
+    return NextResponse.json({
+      ok: true,
+      product,
+      reviews,
+    });
+  } catch (error) {
+    console.error("Public product detail API failed:", error);
+
+    return NextResponse.json(
+      { ok: false, error: "تعذّر تحميل المنتج حاليًا" },
+      { status: 500 }
+    );
   }
-  return NextResponse.json({ ok: true, product });
 }

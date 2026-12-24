@@ -59,8 +59,11 @@ export default function AuthForm({ mode }: AuthFormProps) {
         return;
       }
 
-      router.replace("/account");
+      const role = data.user?.role;
+
+      router.replace(role === "ADMIN" ? "/" : "/account");
       router.refresh();
+      
     } catch {
       setError("تعذر الاتصال بالخادم. تحقق من اتصالك وحاول مرة أخرى.");
     } finally {

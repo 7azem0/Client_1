@@ -1,13 +1,12 @@
 
 import { NextResponse } from "next/server";
-
 import { getCurrentUser } from "@/lib/auth/current-user";
 
 export async function GET() {
   try {
     const user = await getCurrentUser();
 
-    if (!user || user.role !== "CUSTOMER") {
+    if (!user || !user.isActive) {
       return NextResponse.json(
         { error: "غير مصرح بالوصول." },
         { status: 401 },
@@ -24,7 +23,7 @@ export async function GET() {
       },
     });
   } catch (error) {
-    console.error("Customer session lookup error:", error);
+    console.error("Session lookup error:", error);
 
     return NextResponse.json(
       { error: "تعذر التحقق من جلسة المستخدم." },

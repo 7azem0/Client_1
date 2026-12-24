@@ -1,89 +1,58 @@
 import { NextResponse } from "next/server";
-import { checkPassword, createSession } from "@/lib/db";
+import { prisma } from "@/lib/prisma";
+import { verifyPassword } from "@/lib/auth/password";
+import { validateLogin } from "@/lib/auth/validation";
+import { createSession, setSessionCookie } from "@/lib/auth/session";
+import { consumeRateLimit, resetRateLimit } from "@/lib/auth/rate-limit";
 
-// ---------------------------------------------------------------------------
-// Simple in-memory rate limiter for login attempts (per client IP).
-// Best-effort for a single-instance deploy (VPS/Docker); for serverless
-// multi-instance deployments move this to Redis/Upstash.
-// ---------------------------------------------------------------------------
-const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-const MAX_ATTEMPTS = 5;
-const attempts = new Map<string, { count: number; resetAt: number }>();
+const INVALID = "بيانات المدير غير صحيحة.";
 
-function clientIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return "local";
-}
-
-function isBlocked(ip: string): boolean {
-  const now = Date.now();
-  // Opportunistic cleanup so the map can't grow unbounded
-  if (attempts.size > 1000) {
-    for (const [key, entry] of attempts) {
-      if (entry.resetAt < now) attempts.delete(key);
-    }
-  }
-  const entry = attempts.get(ip);
-  if (!entry || entry.resetAt < now) return false;
-  return entry.count >= MAX_ATTEMPTS;
-}
-
-function recordFailure(ip: string): void {
-  const now = Date.now();
-  const entry = attempts.get(ip);
-  if (!entry || entry.resetAt < now) {
-    attempts.set(ip, { count: 1, resetAt: now + WINDOW_MS });
-    return;
-  }
-  entry.count += 1;
-}
-
-function clearFailures(ip: string): void {
-  attempts.delete(ip);
-}
-
-export async function POST(req: Request) {
-  const ip = clientIp(req);
-
-  if (isBlocked(ip)) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: "عدد محاولات الدخول كبير — حاول مرة أخرى بعد 15 دقيقة",
-      },
-      { status: 429 }
-    );
-  }
-
-  let password = "";
+export async function POST(request: Request) {
   try {
-    const body = await req.json();
-    password = String(body.password ?? "");
-  } catch {
-    return NextResponse.json({ ok: false, error: "Invalid body" }, { status: 400 });
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ ok: false, error: "بيانات الطلب غير صالحة." }, { status: 400 });
+    }
+
+    const validation = validateLogin(body);
+    if (!validation.success) {
+      return NextResponse.json({ ok: false, error: "أدخل البريد الإلكتروني أو الهاتف وكلمة المرور بشكل صحيح." }, { status: 400 });
+    }
+
+    const { identifier, password } = validation.data;
+    const limit = await consumeRateLimit("admin-login", identifier);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { ok: false, error: "محاولات تسجيل الدخول كثيرة. حاول مرة أخرى لاحقًا." },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
+      );
+    }
+
+    const user = await prisma.user.findFirst({
+      where: {
+        ...(identifier.includes("@") ? { email: identifier } : { phone: identifier }),
+        role: "ADMIN",
+        isActive: true,
+      },
+      select: { id: true, fullName: true, email: true, phone: true, passwordHash: true, role: true },
+    });
+
+    if (!user || !(await verifyPassword(password, user.passwordHash))) {
+      return NextResponse.json({ ok: false, error: INVALID }, { status: 401 });
+    }
+
+    await resetRateLimit("admin-login", identifier);
+    const token = await createSession(user.id);
+    await setSessionCookie(token);
+
+    return NextResponse.json({
+      ok: true,
+      user: { id: user.id, fullName: user.fullName, email: user.email, role: user.role },
+    });
+  } catch (error) {
+    console.error("Admin login failed:", error);
+    return NextResponse.json({ ok: false, error: "تعذّر تسجيل الدخول حاليًا." }, { status: 500 });
   }
-
-  if (!checkPassword(password)) {
-    recordFailure(ip);
-    return NextResponse.json(
-      { ok: false, error: "كلمة المرور غير صحيحة" },
-      { status: 401 }
-    );
-  }
-
-  clearFailures(ip);
-  const token = await createSession();
-
-  // Set httpOnly cookie (primary auth for server components).
-  // `secure` in production so it only travels over HTTPS.
-  const res = NextResponse.json({ ok: true, token });
-  res.cookies.set("noor_admin", token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 7 * 24 * 3600,
-  });
-  return res;
 }

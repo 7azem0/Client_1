@@ -20,7 +20,7 @@ type HeaderUser = {
   fullName: string;
   email: string | null;
   phone: string | null;
-  role: "CUSTOMER";
+  role: "CUSTOMER" | "ADMIN";
 };
 
 export default function Header() {
@@ -243,6 +243,16 @@ export default function Header() {
               aria-hidden="true"
               className="h-11 w-11 animate-pulse rounded-full bg-stone-100"
             />
+          )}
+          
+          {/* Administrator controls */}
+          {authChecked && accountUser?.role === "ADMIN" && (
+           <Link
+             href="/admin"
+             className="hidden rounded-full bg-ink px-4 py-2.5 text-xs font-black text-cream transition hover:bg-gold hover:text-ink sm:inline-flex"
+            >
+             إدارة المتجر
+           </Link>
           )}
 
           {/* Shopping cart */}
