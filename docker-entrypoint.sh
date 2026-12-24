@@ -6,7 +6,7 @@ if [ -n "$DATABASE_URL" ]; then
   echo "Applying database migrations..."
   npx prisma migrate deploy
 else
-  echo "WARNING: DATABASE_URL is not set — customer accounts (register/login) will be unavailable."
+  echo "WARNING: DATABASE_URL is not set â€” customer accounts (register/login) will be unavailable."
 fi
 
 exec npm start
