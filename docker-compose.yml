@@ -1,4 +1,15 @@
 services:
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: shikh-shaban-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --protocol http2
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN}
+    depends_on:
+      - app
+
   db:
     image: postgres:17
     container_name: shikh-shaban-postgres
