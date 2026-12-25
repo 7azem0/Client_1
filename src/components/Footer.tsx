@@ -35,6 +35,8 @@ const quickLinks = [
   { href: "/shipping", label: "الشحن والتوصيل" },
   { href: "/returns", label: "سياسة الإرجاع" },
   { href: "/privacy", label: "سياسة الخصوصية" },
+  { href: "/terms", label: "الشروط والأحكام" },
+  { href: "/about", label: "من نحن" },
 ];
 
 const branches = [
@@ -235,6 +237,18 @@ export default function Footer() {
 
           <p className="font-semibold">
             منذ 1995 <span aria-hidden="true">·</span> صُنع في مصر 🇪🇬
+          </p>
+
+          <p>
+            تصميم وتطوير{" "}
+            <a
+              href="https://clicktech-eg.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-gold-light transition hover:text-cream"
+            >
+              Clicktech
+            </a>
           </p>
         </div>
       </div>

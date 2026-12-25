@@ -514,6 +514,20 @@ model Banner {
   @@index([isActive, sortOrder])
 }
 
+model HomepageVideo {
+  id           String   @id @default(cuid())
+  title        String
+  url          String
+  thumbnailUrl String?
+  sortOrder    Int      @default(0)
+  isActive     Boolean  @default(true)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  @@index([isActive, sortOrder])
+}
+
 model HomepageSection {
   id        String              @id @default(cuid())
   title     String

@@ -8,6 +8,7 @@ import Footer from "@/components/Footer";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? "https://noor-store.example"),
+  icons: { icon: "/logo.jpg" },
   manifest: "/manifest.webmanifest",
   title: {
     default: "الشيخ شعبان | رياض الصالحين — زي إسلامي منذ 1995",

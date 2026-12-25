@@ -1,11 +1,13 @@
 import Link from "next/link";
 
 import ProductCard from "@/components/ProductCard";
+import VideoWidget from "@/components/VideoWidget";
 import { prisma } from "@/lib/prisma";
 import { formatPrice } from "@/lib/products";
 import {
   getCatalogProducts,
   getCatalogCategories,
+  getCatalogVideos,
 } from "@/lib/catalog";
 
 // Re-render periodically so admin edits (banner, products, settings)
@@ -14,11 +16,12 @@ export const revalidate = 300;
 
 export default async function HomePage() {
   const now = new Date();
-  const [featuredProducts, allProducts, categories, activeBanner] =
+  const [featuredProducts, allProducts, categories, videos, activeBanner] =
     await Promise.all([
       getCatalogProducts({ featured: true }),
       getCatalogProducts(),
       getCatalogCategories(),
+      getCatalogVideos(),
       prisma.banner
         .findFirst({
           where: {
@@ -274,6 +277,9 @@ export default async function HomePage() {
           </div>
         )}
       </section>
+
+      {/* Homepage videos (admin-managed, up to 10) */}
+      <VideoWidget videos={videos} />
 
       {/* Testimonials */}
       <section className="mx-auto max-w-6xl px-4 pb-16 md:px-6">
