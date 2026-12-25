@@ -114,9 +114,10 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-stone-200/70 bg-cream/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-5 px-4 md:h-20 md:gap-8 md:px-6">
+      {/* Row 1: brand (right, RTL start) + desktop navigation */}
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 md:h-20 md:px-6">
         {/* Store logo */}
-        <Link href="/" className="flex items-center gap-2.5">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/logo.jpg"
@@ -147,11 +148,13 @@ export default function Header() {
             </Link>
           ))}
         </nav>
+      </div>
 
-        {/* Header actions */}
-        <div className="flex items-center gap-2">
-          {/* Shipping information */}
-          <span className="hidden rounded-full bg-white px-3 py-1.5 text-xs font-bold text-gold-dark ring-1 ring-gold/30 sm:inline">
+      {/* Row 2: action buttons — always their own level, at every resolution */}
+      <div className="border-t border-stone-200/70">
+        <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2 md:gap-3 md:px-6 md:py-2.5">
+          {/* RTL start (right): shipping info + search */}
+          <span className="hidden shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-gold-dark ring-1 ring-gold/30 sm:inline">
             شحن لكل المحافظات
           </span>
 
@@ -195,7 +198,7 @@ export default function Header() {
           <Link
             href="/search"
             aria-label="بحث"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-ink ring-1 ring-stone-200 transition hover:ring-gold md:hidden"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-ink ring-1 ring-stone-200 transition hover:ring-gold md:hidden"
           >
             <svg
               width="18"
@@ -212,13 +215,16 @@ export default function Header() {
             </svg>
           </Link>
 
+          {/* Push the remaining buttons to the RTL end (left corner) */}
+          <div className="flex-1" aria-hidden="true" />
+
           {/* Customer account */}
           {authChecked ? (
             <Link
               href={accountUser ? "/account" : "/login"}
               aria-label={accountUser ? "حسابي" : "تسجيل الدخول"}
               title={accountUser ? accountUser.fullName : "تسجيل الدخول"}
-              className="inline-flex h-11 w-11 items-center justify-center gap-2 rounded-full border border-stone-200 bg-white text-ink transition hover:border-gold hover:text-gold-dark md:w-auto md:px-3"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-full border border-stone-200 bg-white text-ink transition hover:border-gold hover:text-gold-dark md:w-auto md:px-3"
             >
               <svg
                 width="19"
@@ -242,24 +248,24 @@ export default function Header() {
           ) : (
             <div
               aria-hidden="true"
-              className="h-11 w-11 animate-pulse rounded-full bg-stone-100"
+              className="h-11 w-11 shrink-0 animate-pulse rounded-full bg-stone-100"
             />
           )}
-          
-          {/* Administrator controls */}
+
+          {/* Administrator controls — always visible for admins, every resolution */}
           {authChecked && accountUser?.role === "ADMIN" && (
-           <Link
-             href="/admin"
-             className="hidden rounded-full bg-ink px-4 py-2.5 text-xs font-black text-cream transition hover:bg-gold hover:text-ink sm:inline-flex"
+            <Link
+              href="/admin"
+              className="inline-flex shrink-0 whitespace-nowrap rounded-full bg-ink px-4 py-2.5 text-xs font-black text-cream transition hover:bg-gold hover:text-ink"
             >
-             إدارة المتجر
-           </Link>
+              إدارة المتجر
+            </Link>
           )}
 
           {/* Shopping cart */}
           <Link
             href="/cart"
-            className="relative inline-flex h-11 w-11 items-center justify-center rounded-full bg-ink text-cream transition hover:bg-gold hover:text-ink"
+            className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink text-cream transition hover:bg-gold hover:text-ink"
             aria-label="سلة التسوق"
           >
             <svg
