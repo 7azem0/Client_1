@@ -11,7 +11,6 @@ const links = [
   { href: "/admin/customers", label: "العملاء" },
   { href: "/admin/reviews", label: "التقييمات" },
   { href: "/admin/banners", label: "واجهة المتجر" },
-  { href: "/admin/videos", label: "الفيديوهات" },
   { href: "/admin/settings", label: "الشحن والدفع" },
   { href: "/admin/notifications", label: "الإشعارات" },
 ];

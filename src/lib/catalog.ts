@@ -226,23 +226,4 @@ export async function getCatalogCategories() {
   }
 }
 
-export type CatalogVideo = {
-  id: string;
-  title: string;
-  url: string;
-  thumbnailUrl: string | null;
-};
 
-export async function getCatalogVideos(): Promise<CatalogVideo[]> {
-  try {
-    return await prisma.homepageVideo.findMany({
-      where: { isActive: true },
-      select: { id: true, title: true, url: true, thumbnailUrl: true },
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
-      take: 10,
-    });
-  } catch (error) {
-    logFallback(error);
-    return [];
-  }
-}
