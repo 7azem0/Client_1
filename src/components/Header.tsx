@@ -114,7 +114,7 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-stone-200/70 bg-cream/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-5 px-4 md:h-20 md:gap-8 md:px-6">
+      <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-5 px-4 md:min-h-20 md:gap-8 md:px-6 2xl:gap-2">
         {/* Store logo */}
         <Link href="/" className="flex items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -136,7 +136,7 @@ export default function Header() {
         </Link>
 
         {/* Desktop navigation */}
-        <nav className="hidden items-center gap-1 lg:flex">
+        <nav className="hidden items-center gap-1 2xl:flex">
           {nav.map((n) => (
             <Link
               key={n.href}
@@ -289,7 +289,7 @@ export default function Header() {
       </div>
 
       {/* Mobile navigation */}
-      <nav className="flex gap-1 overflow-x-auto border-t border-stone-200/70 px-4 py-2 lg:hidden">
+      <nav className="relative flex w-full gap-1 overflow-x-auto border-t border-stone-200/70 px-4 py-2 2xl:hidden">
         {nav.map((n) => (
           <Link
             key={n.href}
