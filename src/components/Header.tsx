@@ -125,11 +125,11 @@ export default function Header() {
           />
 
           <span className="flex flex-col leading-tight">
-            <span className="text-lg font-black tracking-tight md:text-xl">
+            <span className="whitespace-nowrap text-lg font-black tracking-tight md:text-xl">
               الشيخ شعبان
             </span>
 
-            <span className="hidden text-[10px] font-bold text-gold-dark sm:block">
+            <span className="hidden whitespace-nowrap text-[10px] font-bold text-gold-dark sm:block">
               رياض الصالحين • منذ 1995
             </span>
           </span>
