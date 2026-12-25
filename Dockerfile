@@ -35,6 +35,10 @@ COPY --from=build --chown=nextjs:nodejs /app/public ./public
 COPY --from=build --chown=nextjs:nodejs /app/next.config.mjs ./
 COPY --from=build --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=build --chown=nextjs:nodejs /app/prisma7.config.ts ./
+# Runtime scripts (npm run db:seed / npm run admin:promote, executed by tsx)
+# plus their src/lib dependencies (seed data, prisma client wrapper).
+COPY --from=build --chown=nextjs:nodejs /app/scripts ./scripts
+COPY --from=build --chown=nextjs:nodejs /app/src ./src
 COPY --chown=nextjs:nodejs docker-entrypoint.sh ./
 RUN chmod +x /app/docker-entrypoint.sh
 
