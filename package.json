@@ -13,7 +13,8 @@
     "db:check": "tsx scripts/test-db.ts",
     "db:seed": "tsx scripts/seed-catalog.ts",
     "test:auth": "tsx scripts/test-auth.ts",
-    "admin:promote": "tsx scripts/promote-admin.ts"
+    "admin:promote": "tsx scripts/promote-admin.ts",
+    "db:orders-import": "tsx scripts/import-orders.ts"
   },
   "dependencies": {
     "@fontsource/cairo": "^5.1.0",

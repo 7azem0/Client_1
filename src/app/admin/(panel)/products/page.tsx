@@ -47,9 +47,6 @@ export default async function AdminProductsPage() {
         <p className="mt-1 text-sm text-ink/55">
           إدارة كتالوج قاعدة البيانات: إضافة المنتجات وتعديل السعر والصورة والمخزون والظهور بالمتجر.
         </p>
-        <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-6 text-amber-900">
-          تنبيه: مسار إنشاء الطلب الحالي ما زال يخصم المخزون من ملف التوافق JSON، وليس من متغيرات المخزون في PostgreSQL. راجع المخزون بعد الطلبات؛ ترحيل دورة الطلب والمخزون بالكامل إلى قاعدة البيانات ما زال مطلوبًا قبل النشر.
-        </p>
       </header>
       <AdminProductsManager products={products} categories={categories} />
     </div>

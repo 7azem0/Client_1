@@ -19,12 +19,15 @@ enum ProductVisibility {
 
 enum OrderStatus {
   NEW
+  PENDING_PAYMENT
   PENDING_CONFIRMATION
+  PAID
   PROCESSING
   PACKED
   SHIPPED
   DELIVERED
   CANCELLED
+  REFUNDED
 }
 
 enum PaymentStatus {
@@ -40,6 +43,9 @@ enum PaymentMethod {
   PAYMOB
   FAWRY
   MANUAL
+  VODAFONE_CASH
+  INSTAPAY
+  CARD
 }
 
 enum PaymentProvider {
@@ -307,7 +313,7 @@ model InventoryMovement {
 model Order {
   id            String        @id @default(cuid())
   orderNumber   String        @unique
-  userId        String
+  userId        String?
   status        OrderStatus   @default(NEW)
   paymentStatus PaymentStatus @default(PENDING)
 
@@ -333,7 +339,7 @@ model Order {
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
 
-  user          User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user          User?                @relation(fields: [userId], references: [id], onDelete: Restrict)
   items         OrderItem[]
   payments      Payment[]
   statusHistory OrderStatusHistory[]

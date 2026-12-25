@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { getStoreCheckoutSettings } from "@/lib/store-settings";
 import {
-  getProducts,
+  deductStock,
+  getCheckoutCatalog,
   pushNotifications,
   saveOrder,
-  writeProducts,
   type Order,
 } from "@/lib/db";
 
@@ -160,16 +160,19 @@ export async function POST(req: Request) {
   }
 
   // ---- Server-side catalog validation (prices are NEVER trusted from client)
-  const catalog = await getProducts();
-  const bySlug = new Map(catalog.map((p) => [p.slug, p]));
+  // Live catalog + variant stock come from PostgreSQL.
+  const catalog = await getCheckoutCatalog(items.map((i) => i.slug));
 
-  const requiredQty = new Map<string, number>();
+  const requiredBySlug = new Map<string, number>();
+  const requiredByKey = new Map<string, number>(); // `${slug}::${size}`
   for (const i of items) {
-    requiredQty.set(i.slug, (requiredQty.get(i.slug) ?? 0) + Number(i.qty));
+    requiredBySlug.set(i.slug, (requiredBySlug.get(i.slug) ?? 0) + Number(i.qty));
+    const key = `${i.slug}::${i.size ?? ""}`;
+    requiredByKey.set(key, (requiredByKey.get(key) ?? 0) + Number(i.qty));
   }
 
-  for (const [slug, qty] of requiredQty) {
-    const product = bySlug.get(slug);
+  for (const [slug, qty] of requiredBySlug) {
+    const product = catalog.get(slug);
     if (!product) {
       return NextResponse.json(
         { ok: false, error: `منتج غير متوفر حاليًا (${slug})` },
@@ -181,9 +184,22 @@ export async function POST(req: Request) {
     }
   }
 
+  // Size-aware check: when a size is chosen it must exist with enough stock.
+  for (const [key, qty] of requiredByKey) {
+    const sep = key.indexOf("::");
+    const slug = key.slice(0, sep);
+    const size = key.slice(sep + 2);
+    if (!size) continue;
+    const product = catalog.get(slug);
+    const variant = product?.variants.find((v) => v.size === size);
+    if (!variant || qty > variant.stock) {
+      return returnStockError(product?.name ?? slug, variant?.stock ?? 0);
+    }
+  }
+
   // Totals recomputed from server prices — client totals are ignored.
   const subtotal = items.reduce(
-    (s, i) => s + (bySlug.get(i.slug)?.price ?? 0) * Number(i.qty),
+    (s, i) => s + (catalog.get(i.slug)?.price ?? 0) * Number(i.qty),
     0
   );
   const shipping =
@@ -211,8 +227,8 @@ export async function POST(req: Request) {
     },
     items: items.map((i) => ({
       slug: i.slug,
-      name: bySlug.get(i.slug)?.name ?? i.name ?? i.slug,
-      price: bySlug.get(i.slug)?.price ?? 0,
+      name: catalog.get(i.slug)?.name ?? i.name ?? i.slug,
+      price: catalog.get(i.slug)?.price ?? 0,
       qty: Number(i.qty),
       size: i.size ?? null,
       color: i.color ?? null,
@@ -246,19 +262,11 @@ export async function POST(req: Request) {
     );
   }
 
-  // ---- Decrement stock for every purchased slug
+  // ---- Decrement stock in PostgreSQL for every purchased slug/size
   try {
-    const updated = await getProducts();
-    for (const [slug, qty] of requiredQty) {
-      const idx = updated.findIndex((p) => p.slug === slug);
-      if (idx >= 0) {
-        updated[idx] = {
-          ...updated[idx],
-          stock: Math.max(0, updated[idx].stock - qty),
-        };
-      }
-    }
-    await writeProducts(updated);
+    await deductStock(
+      items.map((i) => ({ slug: i.slug, size: i.size ?? null, qty: Number(i.qty) }))
+    );
   } catch (err) {
     // Non-fatal: order is saved; admin can adjust stock manually.
     console.error("Failed to decrement stock:", err);

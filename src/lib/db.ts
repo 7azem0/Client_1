@@ -1,6 +1,8 @@
 import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
+import { prisma } from "./prisma";
+import type { Prisma } from "../../generated/prisma/client";
 import { products as seedProducts, type Product } from "./products";
 import {
   statusMessage,
@@ -46,6 +48,8 @@ function uid(): string {
 }
 
 /* --------------------------- Products --------------------------- */
+/* JSON catalog helpers remain as a compatibility cache (sitemap,
+ * catalog fallback, seed). Live inventory lives in PostgreSQL. */
 
 export async function getProducts(): Promise<Product[]> {
   try {
@@ -66,7 +70,7 @@ export async function getFeatured(): Promise<Product[]> {
   return list.filter((p) => p.featured);
 }
 
-/** Overwrites the product catalog (used for stock decrement at checkout). */
+/** Overwrites the JSON compatibility catalog (cache refresh). */
 export async function writeProducts(list: Product[]): Promise<void> {
   await writeJson(PRODUCTS_FILE, list);
 }
@@ -83,25 +87,151 @@ export async function updateProduct(
   return list[idx];
 }
 
-/* ----------------------------- Orders --------------------------- */
+/* ----------------------------- Orders ---------------------------
+ * Orders are stored in PostgreSQL. The storefront's Order shape
+ * (src/lib/orderState.ts) is mapped at this seam so every caller —
+ * admin pages, APIs, tracking, pay — keeps working unchanged.
+ * data/orders.json is legacy: read it via getLegacyJsonOrders() only
+ * for the one-shot import (npm run db:orders-import).
+ */
 
-function normalizeOrder(o: Partial<Order> & { orderNumber: string }): Order {
-  const status = o.status ?? "PENDING_CONFIRMATION";
-  const createdAt = o.createdAt ?? new Date().toISOString();
+const PAYMENT_METHOD_TO_PG: Record<string, "CASH_ON_DELIVERY" | "VODAFONE_CASH" | "INSTAPAY" | "CARD"> = {
+  cod: "CASH_ON_DELIVERY",
+  vodafone: "VODAFONE_CASH",
+  instapay: "INSTAPAY",
+  card: "CARD",
+};
+
+const PAYMENT_METHOD_TO_JSON: Record<string, string> = {
+  CASH_ON_DELIVERY: "cod",
+  VODAFONE_CASH: "vodafone",
+  INSTAPAY: "instapay",
+  CARD: "card",
+  PAYMOB: "card",
+  FAWRY: "cod",
+  MANUAL: "cod",
+};
+
+function toPgPaymentMethod(payment: string): "CASH_ON_DELIVERY" | "VODAFONE_CASH" | "INSTAPAY" | "CARD" {
+  return PAYMENT_METHOD_TO_PG[payment] ?? "CASH_ON_DELIVERY";
+}
+
+/** Initial payment status when an order is first persisted. */
+function initialPaymentStatus(order: Order): "PENDING" | "PAID" | "REFUNDED" {
+  if (order.status === "REFUNDED") return "REFUNDED";
+  if (order.paymentRef || order.status === "PAID" || order.status === "DELIVERED") return "PAID";
+  return "PENDING";
+}
+
+/**
+ * Payment status on a status transition. Never regresses: a prepaid order
+ * that moves PAID → PACKED keeps paymentStatus PAID; COD is collected on
+ * DELIVERY.
+ */
+function paymentStatusOnTransition(
+  current: "PENDING" | "PAID" | "FAILED" | "PARTIALLY_REFUNDED" | "REFUNDED",
+  next: OrderStatus
+): "PENDING" | "PAID" | "FAILED" | "PARTIALLY_REFUNDED" | "REFUNDED" {
+  if (next === "PAID" || next === "DELIVERED") return "PAID";
+  if (next === "REFUNDED") return "REFUNDED";
+  return current;
+}
+
+/** PG enum includes NEW (unused by the app) — map it defensively. */
+function fromPgStatus(status: "NEW" | OrderStatus): OrderStatus {
+  return status === "NEW" ? "PENDING_CONFIRMATION" : status;
+}
+
+/** statusHistory.note stores `${by} — ${note}` so timeline.by round-trips. */
+function encodeHistoryNote(by: string, note?: string): string {
+  return note ? `${by} — ${note}` : by;
+}
+
+function decodeHistoryNote(stored: string | null | undefined): { by: string; note?: string } {
+  if (!stored) return { by: "system" };
+  const sep = stored.indexOf(" — ");
+  if (sep < 0) return { by: stored };
+  const by = stored.slice(0, sep);
+  const note = stored.slice(sep + 3);
+  return note ? { by, note } : { by };
+}
+
+const orderInclude = {
+  items: { include: { product: true } },
+  statusHistory: { orderBy: { createdAt: "asc" as const } },
+  payments: { orderBy: { createdAt: "asc" as const } },
+};
+
+type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
+
+function rowToOrder(row: OrderRow): Order {
+  const createdAt = row.createdAt.toISOString();
+  const status = fromPgStatus(row.status);
+  const lastPayment = row.payments.length > 0 ? row.payments[row.payments.length - 1] : null;
+  const paymentRef = lastPayment?.providerReference ?? undefined;
+
+  let timeline = row.statusHistory.map((entry) => {
+    const { by, note } = decodeHistoryNote(entry.note);
+    return {
+      status: fromPgStatus(entry.newStatus),
+      at: entry.createdAt.toISOString(),
+      by,
+      ...(note ? { note } : {}),
+    };
+  });
+  if (timeline.length === 0) {
+    timeline = [{ status, at: createdAt, by: "system" }];
+  }
+
   return {
-    ...o,
+    orderNumber: row.orderNumber,
+    customer: {
+      name: row.customerName,
+      phone: row.customerPhone,
+      ...(row.customerEmail ? { email: row.customerEmail } : {}),
+      governorate: row.governorate,
+      address: row.street,
+      ...(row.deliveryNotes ? { notes: row.deliveryNotes } : {}),
+      payment: PAYMENT_METHOD_TO_JSON[row.paymentMethod] ?? "cod",
+    },
+    items: row.items.map((item) => ({
+      slug: item.product?.slug ?? "",
+      name: item.productName,
+      price: Number(item.unitPrice),
+      qty: item.quantity,
+      size: item.size,
+      color: item.color,
+    })),
+    subtotal: Number(row.subtotal),
+    shipping: Number(row.shippingFee),
+    total: Number(row.total),
+    currency: row.currency,
     status,
     createdAt,
-    updatedAt: o.updatedAt ?? createdAt,
-    timeline:
-      o.timeline && o.timeline.length > 0
-        ? o.timeline
-        : [{ status, at: createdAt, by: "system" }],
-    currency: o.currency ?? "EGP",
-  } as Order;
+    updatedAt: row.updatedAt.toISOString(),
+    timeline,
+    ...(paymentRef ? { paymentRef } : {}),
+  };
 }
 
 export async function getOrders(): Promise<Order[]> {
+  const rows = await prisma.order.findMany({
+    include: orderInclude,
+    orderBy: { createdAt: "desc" },
+  });
+  return rows.map(rowToOrder);
+}
+
+export async function getOrder(orderNumber: string): Promise<Order | undefined> {
+  const row = await prisma.order.findUnique({
+    where: { orderNumber },
+    include: orderInclude,
+  });
+  return row ? rowToOrder(row) : undefined;
+}
+
+/** Legacy JSON orders (pre-PostgreSQL). Only for scripts/import-orders.ts. */
+export async function getLegacyJsonOrders(): Promise<Order[]> {
   const raw = await readJson<Array<Partial<Order> & { orderNumber: string }>>(
     ORDERS_FILE,
     []
@@ -111,18 +241,194 @@ export async function getOrders(): Promise<Order[]> {
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
 }
 
-export async function getOrder(orderNumber: string): Promise<Order | undefined> {
-  const orders = await getOrders();
-  return orders.find((o) => o.orderNumber === orderNumber);
+export async function saveOrder(order: Order): Promise<void> {
+  // Resolve product/variant references (best effort — snapshots survive deletion).
+  const slugs = [...new Set(order.items.map((i) => i.slug).filter(Boolean))];
+  const products = slugs.length
+    ? await prisma.product.findMany({
+        where: { slug: { in: slugs } },
+        select: {
+          id: true,
+          slug: true,
+          variants: { select: { id: true, size: true, isActive: true } },
+        },
+      })
+    : [];
+  const bySlug = new Map(products.map((p) => [p.slug, p]));
+
+  const history =
+    order.timeline && order.timeline.length > 0
+      ? order.timeline
+      : [{ status: order.status, at: order.createdAt, by: "system" }];
+
+  await prisma.order.create({
+    data: {
+      orderNumber: order.orderNumber,
+      userId: null,
+      status: order.status,
+      paymentStatus: initialPaymentStatus(order),
+      customerName: order.customer.name,
+      customerPhone: order.customer.phone,
+      customerEmail: order.customer.email || null,
+      governorate: order.customer.governorate,
+      street: order.customer.address,
+      deliveryNotes: order.customer.notes?.trim() || null,
+      paymentMethod: toPgPaymentMethod(order.customer.payment),
+      subtotal: order.subtotal,
+      shippingFee: order.shipping,
+      discount: 0,
+      total: order.total,
+      currency: order.currency || "EGP",
+      createdAt: new Date(order.createdAt),
+      updatedAt: new Date(order.updatedAt),
+      items: {
+        create: order.items.map((item) => {
+          const product = bySlug.get(item.slug);
+          const variant =
+            product?.variants.find((v) => v.isActive && v.size === (item.size ?? null)) ??
+            product?.variants.find((v) => v.isActive && v.size === null);
+          return {
+            ...(product ? { productId: product.id } : {}),
+            ...(variant ? { variantId: variant.id } : {}),
+            productName: item.name,
+            size: item.size ?? null,
+            color: item.color ?? null,
+            unitPrice: item.price,
+            quantity: item.qty,
+            lineTotal: item.price * item.qty,
+          };
+        }),
+      },
+      statusHistory: {
+        create: history.map((entry, idx) => ({
+          ...(idx > 0 ? { oldStatus: history[idx - 1].status } : {}),
+          newStatus: entry.status,
+          note: encodeHistoryNote(entry.by, entry.note),
+          createdAt: new Date(entry.at),
+        })),
+      },
+      ...(order.paymentRef
+        ? {
+            payments: {
+              create: [
+                {
+                  provider: "MANUAL",
+                  method: toPgPaymentMethod(order.customer.payment),
+                  amount: order.total,
+                  status: initialPaymentStatus(order) === "PAID" ? "PAID" : "PENDING",
+                  providerReference: order.paymentRef,
+                },
+              ],
+            },
+          }
+        : {}),
+    },
+  });
 }
 
-export async function saveOrder(order: Order): Promise<void> {
-  const orders = await readJson<Array<Partial<Order> & { orderNumber: string }>>(
-    ORDERS_FILE,
-    []
-  );
-  orders.push(order);
-  await writeJson(ORDERS_FILE, orders);
+/* ---------------- Checkout catalog + stock (PostgreSQL) ---------- */
+
+export type CheckoutCatalogItem = {
+  id: string;
+  slug: string;
+  name: string;
+  price: number;
+  stock: number; // total across active variants
+  variants: Array<{ id: string; size: string | null; stock: number }>;
+};
+
+/** Live catalog for checkout validation: ACTIVE products with variant stock. */
+export async function getCheckoutCatalog(
+  slugs: string[]
+): Promise<Map<string, CheckoutCatalogItem>> {
+  const unique = [...new Set(slugs.filter(Boolean))];
+  const result = new Map<string, CheckoutCatalogItem>();
+  if (unique.length === 0) return result;
+  const products = await prisma.product.findMany({
+    where: { slug: { in: unique }, visibility: "ACTIVE" },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      price: true,
+      variants: {
+        where: { isActive: true },
+        select: { id: true, size: true, stock: true },
+      },
+    },
+  });
+  for (const p of products) {
+    result.set(p.slug, {
+      id: p.id,
+      slug: p.slug,
+      name: p.name,
+      price: Number(p.price),
+      stock: p.variants.reduce((s, v) => s + v.stock, 0),
+      variants: p.variants.map((v) => ({ id: v.id, size: v.size, stock: v.stock })),
+    });
+  }
+  return result;
+}
+
+/**
+ * Deducts purchased quantities from PostgreSQL variant stock and logs
+ * SALE inventory movements, then refreshes the JSON compat catalog.
+ * Call after the order row is persisted; failures are logged by caller.
+ */
+export async function deductStock(
+  items: Array<{ slug: string; size?: string | null; qty: number }>
+): Promise<void> {
+  const grouped = new Map<string, number>();
+  for (const item of items) {
+    const key = `${item.slug}::${item.size ?? ""}`;
+    grouped.set(key, (grouped.get(key) ?? 0) + item.qty);
+  }
+  if (grouped.size === 0) return;
+
+  await prisma.$transaction(async (tx) => {
+    for (const [key, qty] of grouped) {
+      const sep = key.indexOf("::");
+      const slug = key.slice(0, sep);
+      const size = key.slice(sep + 2) || null;
+      const product = await tx.product.findUnique({
+        where: { slug },
+        select: {
+          id: true,
+          variants: { select: { id: true, size: true, stock: true, isActive: true } },
+        },
+      });
+      if (!product) continue;
+      const variant =
+        product.variants.find((v) => v.isActive && v.size === size) ??
+        product.variants.find((v) => v.isActive && v.size === null) ??
+        product.variants.find((v) => v.isActive);
+      if (!variant) continue;
+      const newStock = Math.max(0, variant.stock - qty);
+      const delta = variant.stock - newStock;
+      if (delta <= 0) continue;
+      await tx.productVariant.update({
+        where: { id: variant.id },
+        data: { stock: newStock },
+      });
+      await tx.inventoryMovement.create({
+        data: {
+          variantId: variant.id,
+          type: "SALE",
+          quantity: -delta,
+          reason: "checkout",
+          reference: slug,
+        },
+      });
+    }
+  });
+
+  // Refresh data/products.json so JSON readers (sitemap/fallback) stay in sync.
+  try {
+    const { syncCatalogCache } = await import("./sync-catalog-cache");
+    await syncCatalogCache();
+  } catch (err) {
+    console.error("syncCatalogCache failed after stock deduction:", err);
+  }
 }
 
 /* ------------------------ State machine ------------------------- */
@@ -186,38 +492,94 @@ export async function applyAction(
   by: string,
   opts: { paymentRef?: string; note?: string } = {}
 ): Promise<{ ok: boolean; order?: Order; error?: string }> {
-  const orders = await readJson<Array<Partial<Order> & { orderNumber: string }>>(
-    ORDERS_FILE,
-    []
-  );
-  const idx = orders.findIndex((o) => o.orderNumber === orderNumber);
-  if (idx < 0) return { ok: false, error: "ORDER_NOT_FOUND" };
+  try {
+    const applied = await prisma.$transaction(async (tx) => {
+      const row = await tx.order.findUnique({
+        where: { orderNumber },
+        include: orderInclude,
+      });
+      if (!row) return { ok: false as const, error: "ORDER_NOT_FOUND" };
 
-  const order = normalizeOrder(orders[idx]);
+      const status = fromPgStatus(row.status);
 
-  // Idempotent pay: already PAID succeeds silently
-  if (action === "pay" && order.status === "PAID") {
-    return { ok: true, order };
+      // Idempotent pay: already PAID succeeds silently
+      if (action === "pay" && status === "PAID") {
+        return { ok: true as const, order: rowToOrder(row) };
+      }
+
+      const next = TRANSITIONS[status]?.[action];
+      if (!next) {
+        return { ok: false as const, error: `ILLEGAL_TRANSITION ${status} + ${action}` };
+      }
+
+      const now = new Date();
+      await tx.order.update({
+        where: { id: row.id },
+        data: {
+          status: next,
+          paymentStatus: paymentStatusOnTransition(row.paymentStatus, next),
+          updatedAt: now,
+          ...(opts.paymentRef
+            ? {
+                payments: {
+                  create: [
+                    {
+                      provider: "MANUAL",
+                      method: row.paymentMethod,
+                      amount: Number(row.total),
+                      status: next === "PAID" || next === "DELIVERED" ? "PAID" : "PENDING",
+                      providerReference: opts.paymentRef,
+                    },
+                  ],
+                },
+              }
+            : {}),
+          statusHistory: {
+            create: {
+              oldStatus: row.status,
+              newStatus: next,
+              note: encodeHistoryNote(by, opts.note),
+              createdAt: now,
+            },
+          },
+        },
+      });
+
+      const fresh = await tx.order.findUnique({
+        where: { id: row.id },
+        include: orderInclude,
+      });
+      return { ok: true as const, order: rowToOrder(fresh as OrderRow) };
+    });
+
+    if (applied.ok && applied.order) {
+      try {
+        await pushNotifications(applied.order, applied.order.status);
+      } catch (err) {
+        console.error("pushNotifications failed:", err);
+      }
+    }
+    return applied;
+  } catch (err) {
+    console.error("applyAction failed:", err);
+    return { ok: false, error: "INTERNAL_ERROR" };
   }
+}
 
-  const next = TRANSITIONS[order.status]?.[action];
-  if (!next) {
-    return { ok: false, error: `ILLEGAL_TRANSITION ${order.status} + ${action}` };
-  }
-
-  const now = new Date().toISOString();
-  order.status = next;
-  order.updatedAt = now;
-  if (opts.paymentRef) order.paymentRef = opts.paymentRef;
-  order.timeline = [
-    ...(order.timeline ?? []),
-    { status: next, at: now, by, note: opts.note },
-  ];
-  orders[idx] = order;
-  await writeJson(ORDERS_FILE, orders);
-  await pushNotifications(order, next);
-
-  return { ok: true, order };
+function normalizeOrder(o: Partial<Order> & { orderNumber: string }): Order {
+  const status = o.status ?? "PENDING_CONFIRMATION";
+  const createdAt = o.createdAt ?? new Date().toISOString();
+  return {
+    ...o,
+    status,
+    createdAt,
+    updatedAt: o.updatedAt ?? createdAt,
+    timeline:
+      o.timeline && o.timeline.length > 0
+        ? o.timeline
+        : [{ status, at: createdAt, by: "system" }],
+    currency: o.currency ?? "EGP",
+  } as Order;
 }
 
 /* -------------------------- Notifications ----------------------- */
