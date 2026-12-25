@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? "https://noor-store.example"),
   manifest: "/manifest.webmanifest",
   title: {
-    default: "الشيخ شعبان | رياد الصالحين — زي إسلامي منذ 1995",
+    default: "الشيخ شعبان | رياض الصالحين — زي إسلامي منذ 1995",
     template: "%s | الشيخ شعبان",
   },
   description:
@@ -18,15 +18,15 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "ar_EG",
-    siteName: "الشيخ شعبان — رياد الصالحين",
-    title: "الشيخ شعبان | رياد الصالحين — زي إسلامي منذ 1995",
+    siteName: "الشيخ شعبان — رياض الصالحين",
+    title: "الشيخ شعبان | رياض الصالحين — زي إسلامي منذ 1995",
     description:
       "جلاليب رجالية، زي محجبات، هدايا حج وعمرة وجميع الملابس الإسلامية — أكثر من 25 عامًا خبرة. شحن لكل مصر والدفع عند الاستلام.",
     images: [{ url: "/og.jpg", width: 1200, height: 630 }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "الشيخ شعبان | رياد الصالحين",
+    title: "الشيخ شعبان | رياض الصالحين",
     description:
       "جلاليب رجالية، زي محجبات، هدايا حج وعمرة وجميع الملابس الإسلامية — أكثر من 25 عامًا خبرة.",
     images: ["/og.jpg"],
@@ -43,7 +43,7 @@ const SOCIALS = [
 const organizationLd = {
   "@context": "https://schema.org",
   "@type": "Organization",
-  name: "الشيخ شعبان — رياد الصالحين",
+  name: "الشيخ شعبان — رياض الصالحين",
   alternateName: "Shikh Shaban - Reyad Al-Salheen",
   description:
     "متخصصون في الزي الإسلامي من أكثر من 25 عامًا — جلاليب رجالية، زي محجبات، هدايا حج وعمرة وجميع الملابس الإسلامية.",

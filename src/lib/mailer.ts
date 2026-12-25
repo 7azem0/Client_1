@@ -54,11 +54,11 @@ export async function sendNotificationEmail(opts: {
       html: `<!doctype html>
 <html lang="ar" dir="rtl"><body style="font-family:Tahoma,Arial,sans-serif;background:#FBF8F3;padding:24px;color:#171717">
   <div style="max-width:560px;margin:0 auto;background:#fff;border-radius:16px;padding:28px;border:1px solid #eee">
-    <div style="font-size:22px;font-weight:900;color:#B8963E">الشيخ شعبان — رياد الصالحين</div>
+    <div style="font-size:22px;font-weight:900;color:#B8963E">الشيخ شعبان — رياض الصالحين</div>
     <h1 style="font-size:17px;margin:16px 0 8px">${escapeHtml(opts.subject)}</h1>
     <p style="font-size:14px;line-height:1.9;color:#444">${escapeHtml(opts.body)}</p>
     <hr style="border:none;border-top:1px solid #eee;margin:20px 0">
-    <p style="font-size:12px;color:#999">الشيخ شعبان — رياد الصالحين · منذ 1995 · جلاليب رجالية، زي محجبات، هدايا حج وعمرة</p>
+    <p style="font-size:12px;color:#999">الشيخ شعبان — رياض الصالحين · منذ 1995 · جلاليب رجالية، زي محجبات، هدايا حج وعمرة</p>
   </div>
 </body></html>`,
     });
