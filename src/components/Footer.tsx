@@ -83,7 +83,7 @@ export default function Footer() {
           >
             <Image
               src="/logo.jpg"
-              alt="شعار الشيخ شعبان — رياد الصالحين"
+              alt="شعار الشيخ شعبان — رياض الصالحين"
               width={80}
               height={80}
               className="h-20 w-20 rounded-2xl object-cover ring-1 ring-gold/50 transition duration-300 group-hover:ring-gold-light"
@@ -94,7 +94,7 @@ export default function Footer() {
                 الشيخ شعبان
               </h2>
               <p className="text-sm font-semibold text-gold-light">
-                رياد الصالحين
+                رياض الصالحين
               </p>
             </div>
           </Link>
@@ -229,7 +229,7 @@ export default function Footer() {
       <div className="border-t border-cream/10 bg-black/20">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-5 py-6 text-center text-xs text-cream/50 sm:flex-row sm:px-8 sm:text-right">
           <p>
-            © {new Date().getFullYear()} الشيخ شعبان — رياد الصالحين.
+            © {new Date().getFullYear()} الشيخ شعبان — رياض الصالحين.
             جميع الحقوق محفوظة.
           </p>
 

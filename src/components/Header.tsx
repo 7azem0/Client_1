@@ -10,6 +10,7 @@ const nav = [
   { href: "/", label: "الرئيسية" },
   { href: "/products?category=thobes", label: "الثياب" },
   { href: "/products?category=abayas", label: "العبايات" },
+  { href: "/products?category=shoes", label: "الأحذية" },
   { href: "/products?category=accessories", label: "الإكسسوارات" },
   { href: "/products?category=gifts", label: "الهدايا" },
   { href: "/products", label: "كل المنتجات" },
