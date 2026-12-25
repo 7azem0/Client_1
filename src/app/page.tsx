@@ -65,10 +65,9 @@ export default async function HomePage() {
               {activeBanner?.title ?? "✨ منذ ١٩٩٥ • أكثر من ٢٥ عامًا خبرة"}
             </div>
 
-            <h1 className="animate-fade-up text-4xl font-black leading-tight md:text-6xl [animation-delay:80ms]">
-              أناقة تليق بك،
-              <br />
-              <span className="text-gold-dark">
+            <h1 className="animate-fade-up text-4xl font-black leading-[1.4] md:text-6xl [animation-delay:80ms]">
+              <span className="block">أناقة تليق بك،</span>
+              <span className="mt-4 block text-gold-dark">
                 وتفاصيل تُحسّ
               </span>
             </h1>

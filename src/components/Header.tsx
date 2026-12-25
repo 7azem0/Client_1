@@ -10,6 +10,7 @@ const nav = [
   { href: "/", label: "الرئيسية" },
   { href: "/products?category=thobes", label: "الثياب" },
   { href: "/products?category=abayas", label: "العبايات" },
+  { href: "/products?category=shoes", label: "الأحذية" },
   { href: "/products?category=accessories", label: "الإكسسوارات" },
   { href: "/products?category=gifts", label: "الهدايا" },
   { href: "/products", label: "كل المنتجات" },
@@ -113,7 +114,7 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-stone-200/70 bg-cream/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 md:h-20 md:px-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-5 px-4 md:h-20 md:gap-8 md:px-6">
         {/* Store logo */}
         <Link href="/" className="flex items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -124,11 +125,11 @@ export default function Header() {
           />
 
           <span className="flex flex-col leading-tight">
-            <span className="text-lg font-black tracking-tight md:text-xl">
+            <span className="whitespace-nowrap text-lg font-black tracking-tight md:text-xl">
               الشيخ شعبان
             </span>
 
-            <span className="hidden text-[10px] font-bold text-gold-dark sm:block">
+            <span className="hidden whitespace-nowrap text-[10px] font-bold text-gold-dark sm:block">
               رياض الصالحين • منذ 1995
             </span>
           </span>
