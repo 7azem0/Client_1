@@ -1,16 +1,16 @@
 export type SizeChartEntry = {
   height: readonly [number, number];
-  width: readonly [number, number];
+  weight: readonly [number, number];
 };
 
-// Approximate adult clothing measurements in centimetres. Width represents
-// chest/body circumference; product-specific charts can replace this map.
+// Approximate adult clothing measurements: height in centimetres and weight
+// in kilograms. Product-specific charts can replace this map.
 const SIZE_CHART: Record<string, SizeChartEntry> = {
-  S: { height: [160, 170], width: [90, 100] },
-  M: { height: [170, 178], width: [100, 108] },
-  L: { height: [178, 186], width: [108, 116] },
-  XL: { height: [186, 194], width: [116, 124] },
-  XXL: { height: [194, 202], width: [124, 132] },
+  S: { height: [160, 170], weight: [50, 65] },
+  M: { height: [170, 178], weight: [65, 80] },
+  L: { height: [178, 186], weight: [80, 95] },
+  XL: { height: [186, 194], weight: [95, 110] },
+  XXL: { height: [194, 202], weight: [110, 125] },
 };
 
 // Some thobes use numeric clothing sizes rather than letter sizes.
@@ -41,25 +41,25 @@ export function supportsSizeRecommendation(
 }
 
 /**
- * Recommend the closest available clothing size. Width is weighted more than
+ * Recommend the closest available clothing size. Weight is weighted more than
  * height because it usually has the greater effect on garment fit.
  */
 export function recommendSize({
   sizes,
   height,
-  width,
+  weight,
 }: {
   sizes: readonly string[];
   height: number;
-  width: number;
+  weight: number;
 }): string | null {
   if (
     !Number.isFinite(height) ||
-    !Number.isFinite(width) ||
+    !Number.isFinite(weight) ||
     height < 120 ||
     height > 220 ||
-    width < 50 ||
-    width > 180
+    weight < 30 ||
+    weight > 200
   ) {
     return null;
   }
@@ -72,11 +72,11 @@ export function recommendSize({
     if (!size || !chart) continue;
 
     const heightCenter = (chart.height[0] + chart.height[1]) / 2;
-    const widthCenter = (chart.width[0] + chart.width[1]) / 2;
+    const weightCenter = (chart.weight[0] + chart.weight[1]) / 2;
     const heightHalfRange = Math.max((chart.height[1] - chart.height[0]) / 2, 1);
-    const widthHalfRange = Math.max((chart.width[1] - chart.width[0]) / 2, 1);
+    const weightHalfRange = Math.max((chart.weight[1] - chart.weight[0]) / 2, 1);
     const score =
-      (Math.abs(width - widthCenter) / widthHalfRange) * 2 +
+      (Math.abs(weight - weightCenter) / weightHalfRange) * 2 +
       Math.abs(height - heightCenter) / heightHalfRange;
 
     if (!best || score < best.score) best = { size, score };

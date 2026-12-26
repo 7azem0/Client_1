@@ -271,7 +271,7 @@ export default async function ProductPage({
                       </th>
 
                       <th className="py-2 font-black">
-                        محيط الصدر التقريبي (سم)
+                        الوزن التقريبي (كغ)
                       </th>
                     </tr>
                   </thead>
@@ -291,7 +291,7 @@ export default async function ProductPage({
 
                           <td className="py-2 text-ink/70">
                             {chart
-                              ? `${chart.width[0]}–${chart.width[1]}`
+                              ? `${chart.weight[0]}–${chart.weight[1]}`
                               : "—"}
                           </td>
                         </tr>

@@ -17,7 +17,7 @@ export default function SizeRecommendation({
 }: SizeRecommendationProps) {
   const id = useId();
   const [height, setHeight] = useState("");
-  const [width, setWidth] = useState("");
+  const [weight, setWeight] = useState("");
   const [recommendedSize, setRecommendedSize] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -28,15 +28,15 @@ export default function SizeRecommendation({
     setError("");
     setRecommendedSize(null);
 
-    if (!height.trim() || !width.trim()) {
-      setError("أدخل الطول والعرض بالسنتيمتر.");
+    if (!height.trim() || !weight.trim()) {
+      setError("أدخل الطول بالسنتيمتر والوزن بالكيلوجرام.");
       return;
     }
 
     const recommendation = recommendSize({
       sizes: sizes ?? [],
       height: Number(height),
-      width: Number(width),
+      weight: Number(weight),
     });
 
     if (!recommendation) {
@@ -56,8 +56,8 @@ export default function SizeRecommendation({
         📏 مساعد اختيار المقاس
       </h2>
       <p className="mt-2 text-xs leading-6 text-ink/60">
-        إذا كنت لا تعرف مقاسك، أدخل طولك وعرضك بالسنتيمتر وسنقترح لك المقاس
-        المناسب.
+        إذا كنت لا تعرف مقاسك، أدخل طولك بالسنتيمتر ووزنك بالكيلوجرام وسنقترح
+        لك المقاس المناسب.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -81,20 +81,20 @@ export default function SizeRecommendation({
           />
         </label>
 
-        <label htmlFor={`${id}-width`} className="text-xs font-bold text-ink/70">
-          العرض / محيط الصدر (سم)
+        <label htmlFor={`${id}-weight`} className="text-xs font-bold text-ink/70">
+          الوزن (كغ)
           <input
-            id={`${id}-width`}
+            id={`${id}-weight`}
             className="input mt-2"
             type="number"
             inputMode="decimal"
-            min="50"
-            max="180"
+            min="30"
+            max="200"
             step="0.1"
             required
-            value={width}
+            value={weight}
             onChange={(event) => {
-              setWidth(event.target.value);
+              setWeight(event.target.value);
               setRecommendedSize(null);
               setError("");
             }}
