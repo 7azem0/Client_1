@@ -10,7 +10,7 @@ The old `/api/payments/simulate` endpoint and the pay page's success/failure sim
 
 ## Paymob configuration
 
-Copy `.env.example` values into the production server's private environment. Card checkout is hidden and rejected at order creation until all of these are present with matching Test/Live credentials:
+Copy `.env.example` values into the production server's private environment. The card/Paymob option is **disabled by default** in Admin → Settings → Payment methods and can be toggled there without removing the Paymob integration. It remains hidden and rejected at order creation until the option is enabled **and** all of these are present with matching Test/Live credentials:
 
 - `PAYMOB_SECRET_KEY`
 - `PAYMOB_PUBLIC_KEY`

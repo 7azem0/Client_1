@@ -10,7 +10,7 @@ export const DEFAULT_PAYMENT_METHODS = [
   { id: "cod", label: "الدفع عند الاستلام", hint: "ادفع نقدًا عند وصول الطلب", enabled: true },
   { id: "vodafone", label: "فودافون كاش", hint: "تحويل عبر المحفظة", enabled: true },
   { id: "instapay", label: "إنستاباي", hint: "تحويل فوري", enabled: true },
-  { id: "card", label: "بطاقة بنكية", hint: "فيزا / ماستركارد عبر Paymob", enabled: true },
+  { id: "card", label: "بطاقة بنكية", hint: "فيزا / ماستركارد عبر Paymob", enabled: false },
 ];
 
 export async function getStoreCheckoutSettings() {
