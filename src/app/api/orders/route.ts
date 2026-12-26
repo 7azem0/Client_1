@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getStoreCheckoutSettings } from "@/lib/store-settings";
+import { getRequestUser } from "@/lib/auth/authorization";
 import {
   deductStock,
   getCheckoutCatalog,
@@ -253,7 +254,8 @@ export async function POST(req: Request) {
   };
 
   try {
-    await saveOrder(order);
+    const user = await getRequestUser(req);
+    await saveOrder(order, user?.id ?? null);
   } catch (err) {
     console.error("Failed to persist order:", err);
     return NextResponse.json(

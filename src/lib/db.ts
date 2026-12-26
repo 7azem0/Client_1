@@ -241,7 +241,10 @@ export async function getLegacyJsonOrders(): Promise<Order[]> {
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
 }
 
-export async function saveOrder(order: Order): Promise<void> {
+export async function saveOrder(
+  order: Order,
+  userId: string | null = null
+): Promise<void> {
   // Resolve product/variant references (best effort — snapshots survive deletion).
   const slugs = [...new Set(order.items.map((i) => i.slug).filter(Boolean))];
   const products = slugs.length
@@ -264,7 +267,7 @@ export async function saveOrder(order: Order): Promise<void> {
   await prisma.order.create({
     data: {
       orderNumber: order.orderNumber,
-      userId: null,
+      userId,
       status: order.status,
       paymentStatus: initialPaymentStatus(order),
       customerName: order.customer.name,

@@ -7,12 +7,15 @@ import LogoutButton from "@/components/auth/LogoutButton";
 
 const ORDER_STATUS_AR: Record<string, string> = {
   NEW: "طلب جديد",
+  PENDING_PAYMENT: "في انتظار الدفع",
   PENDING_CONFIRMATION: "في انتظار التأكيد",
+  PAID: "مدفوع",
   PROCESSING: "جارٍ تجهيز الطلب",
   PACKED: "تم تجهيز الطلب",
   SHIPPED: "تم شحن الطلب",
   DELIVERED: "تم التوصيل",
   CANCELLED: "تم إلغاء الطلب",
+  REFUNDED: "مسترد",
 };
 
 const PAYMENT_STATUS_AR: Record<string, string> = {
@@ -28,6 +31,9 @@ const PAYMENT_METHOD_AR: Record<string, string> = {
   PAYMOB: "Paymob",
   FAWRY: "فوري",
   MANUAL: "دفع يدوي",
+  VODAFONE_CASH: "فودافون كاش",
+  INSTAPAY: "إنستاباي",
+  CARD: "بطاقة بنكية",
 };
 
 export const metadata = {
