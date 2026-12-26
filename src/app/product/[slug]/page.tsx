@@ -3,10 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import AddToCartButton from "@/components/AddToCartButton";
+import SizeRecommendation from "@/components/SizeRecommendation";
 import ReviewForm from "@/components/ReviewForm";
 import ProductCard, { ProductImage } from "@/components/ProductCard";
 
 import { formatPrice } from "@/lib/products";
+import { getSizeChartEntry } from "@/lib/size-recommendation";
 import {
   getCatalogProduct,
   getCatalogProducts,
@@ -269,14 +271,14 @@ export default async function ProductPage({
                       </th>
 
                       <th className="py-2 font-black">
-                        محيط الصدر (سم)
+                        محيط الصدر التقريبي (سم)
                       </th>
                     </tr>
                   </thead>
 
                   <tbody className="divide-y divide-stone-100">
                     {product.sizes.map((size) => {
-                      const numericSize = Number(size);
+                      const chart = getSizeChartEntry(size);
 
                       return (
                         <tr key={size}>
@@ -288,11 +290,8 @@ export default async function ProductPage({
                           </td>
 
                           <td className="py-2 text-ink/70">
-                            {Number.isFinite(numericSize) &&
-                            numericSize > 20
-                              ? `≈ ${Math.round(
-                                  numericSize * 2.54
-                                )}`
+                            {chart
+                              ? `${chart.width[0]}–${chart.width[1]}`
                               : "—"}
                           </td>
                         </tr>
@@ -317,6 +316,8 @@ export default async function ProductPage({
           </div>
         </div>
       </div>
+
+      <SizeRecommendation sizes={product.sizes} category={product.category} />
 
       {/* Customer reviews */}
       <section className="mt-16">
