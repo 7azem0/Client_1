@@ -3,7 +3,7 @@
 ## Methods
 
 - **Card:** the server creates a Paymob Intention and redirects the customer to Paymob-hosted Unified Checkout. Card details never enter the storefront or its database.
-- **InstaPay / Vodafone Cash:** the customer transfers to `+20 11 49496290` and uploads a JPG, PNG, WebP, or PDF receipt (maximum 5 MB). The order remains `PENDING_PAYMENT` until an administrator reviews the receipt and approves the exact payment attempt.
+- **InstaPay / Vodafone Cash:** the customer transfers to `01149496290` (`+20 11 49496290`) and uploads a JPG, PNG, WebP, or PDF receipt (maximum 5 MB). This wallet destination is separate from the official WhatsApp number `01025261642`. The order remains `PENDING_PAYMENT` until an administrator reviews the receipt and approves the exact payment attempt.
 - **Cash on delivery:** unchanged.
 
 The old `/api/payments/simulate` endpoint and the pay page's success/failure simulation buttons have been removed. A browser redirect, a client-supplied order/user ID, or a simulated success can never mark an order paid.

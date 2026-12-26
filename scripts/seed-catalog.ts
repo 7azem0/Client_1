@@ -80,6 +80,9 @@ async function main() {
         subtitle: seed.subtitle,
         description: seed.description,
         price: seed.price,
+        ...(seed.wholesalePrice !== undefined
+          ? { wholesalePrice: seed.wholesalePrice }
+          : {}),
         compareAtPrice: seed.compareAtPrice ?? null,
         featured: Boolean(seed.featured),
         sortOrder: index,
@@ -90,6 +93,7 @@ async function main() {
         subtitle: seed.subtitle,
         description: seed.description,
         price: seed.price,
+        wholesalePrice: seed.wholesalePrice ?? null,
         compareAtPrice: seed.compareAtPrice ?? null,
         featured: Boolean(seed.featured),
         sortOrder: index,

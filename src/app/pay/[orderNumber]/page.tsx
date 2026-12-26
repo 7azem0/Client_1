@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { formatPrice } from "@/lib/products";
+import { MANUAL_PAYMENT_DISPLAY_NUMBER } from "@/lib/contact";
 
 type OrderInfo = {
   total: number;
@@ -18,8 +19,8 @@ const PAYMENT_LABELS: Record<string, string> = {
   card: "بطاقة بنكية عبر Paymob",
 };
 
-// User-selected destination: +20 11 49496290 == 01149496290.
-const MANUAL_DESTINATION = "+20 11 49496290";
+// InstaPay and Vodafone Cash wallet only — never the customer WhatsApp number.
+const MANUAL_DESTINATION = MANUAL_PAYMENT_DISPLAY_NUMBER;
 const MAX_PROOF_SIZE = 5 * 1024 * 1024;
 
 export default function PayPage() {

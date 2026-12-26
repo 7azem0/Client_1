@@ -82,7 +82,7 @@ export async function writeProducts(list: Product[]): Promise<void> {
 
 export async function updateProduct(
   id: string,
-  patch: Partial<Pick<Product, "stock" | "price" | "featured" | "compareAtPrice">>
+  patch: Partial<Pick<Product, "stock" | "price" | "featured" | "compareAtPrice" | "wholesalePrice">>
 ): Promise<Product | null> {
   const list = await getProducts();
   const idx = list.findIndex((p) => p.id === id);

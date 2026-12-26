@@ -28,6 +28,7 @@ export default async function AdminProductsPage() {
     name: product.name,
     slug: product.slug,
     price: Number(product.price),
+    wholesalePrice: product.wholesalePrice === null ? null : Number(product.wholesalePrice),
     featured: product.featured,
     visibility: product.visibility,
     archivedAt: product.archivedAt?.toISOString() ?? null,
@@ -45,7 +46,7 @@ export default async function AdminProductsPage() {
       <header>
         <h1 className="text-2xl font-black">إدارة المنتجات والمخزون</h1>
         <p className="mt-1 text-sm text-ink/55">
-          إدارة كتالوج قاعدة البيانات: إضافة المنتجات وتعديل السعر والصورة والمخزون والظهور بالمتجر.
+          إدارة كتالوج قاعدة البيانات: إضافة المنتجات وتعديل السعر وسعر الجملة والصورة والمخزون والظهور بالمتجر.
         </p>
       </header>
       <AdminProductsManager products={products} categories={categories} />

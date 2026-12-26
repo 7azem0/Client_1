@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { whatsappUrl } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "سياسة الإرجاع",
@@ -45,7 +46,7 @@ export default function ReturnsPage() {
           <p>
             تفضّل استبدال المقاس أو اللون؟ تواصل معنا عبر{" "}
             <a
-              href="https://wa.me/201149496290"
+              href={whatsappUrl()}
               target="_blank"
               rel="noopener noreferrer"
               className="font-black text-gold-dark hover:underline"

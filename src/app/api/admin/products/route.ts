@@ -38,6 +38,8 @@ export async function POST(request: Request) {
     const price = Number(body.price);
     const compareAtPrice = body.compareAtPrice === undefined || body.compareAtPrice === null || body.compareAtPrice === ""
       ? null : Number(body.compareAtPrice);
+    const wholesalePrice = body.wholesalePrice === undefined || body.wholesalePrice === null || body.wholesalePrice === ""
+      ? null : Number(body.wholesalePrice);
     const stock = Number(body.stock ?? 0);
     const imageUrl = typeof body.imageUrl === "string" ? body.imageUrl.trim() : "";
     const categorySlug = typeof body.categorySlug === "string" ? body.categorySlug.trim() : "";
@@ -47,8 +49,9 @@ export async function POST(request: Request) {
     if (name.length < 2 || name.length > 160 || !slug || !Number.isFinite(price) || price <= 0 ||
         !Number.isInteger(stock) || stock < 0 ||
         (compareAtPrice !== null && (!Number.isFinite(compareAtPrice) || compareAtPrice < price)) ||
+        (wholesalePrice !== null && (!Number.isFinite(wholesalePrice) || wholesalePrice < 0)) ||
         (imageUrl && !/^https?:\/\//i.test(imageUrl) && !imageUrl.startsWith("/"))) {
-      return NextResponse.json({ ok: false, error: "راجع الاسم والرابط والسعر والمخزون." }, { status: 400 });
+      return NextResponse.json({ ok: false, error: "راجع الاسم والرابط والأسعار والمخزون." }, { status: 400 });
     }
 
     let category = categorySlug
@@ -76,6 +79,7 @@ export async function POST(request: Request) {
         subtitle: typeof body.subtitle === "string" ? body.subtitle.trim() || null : null,
         description: typeof body.description === "string" ? body.description.trim() || null : null,
         price,
+        wholesalePrice,
         compareAtPrice,
         featured: body.featured === true,
         visibility: "ACTIVE",

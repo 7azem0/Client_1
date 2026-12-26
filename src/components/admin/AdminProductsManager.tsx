@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 type ProductRow = {
-  id: string; name: string; slug: string; price: number; featured: boolean;
+  id: string; name: string; slug: string; price: number; wholesalePrice: number | null; featured: boolean;
   visibility: "ACTIVE" | "HIDDEN"; archivedAt: string | null;
   images: { url: string }[];
   variants: { id: string; size: string | null; color: string | null; stock: number }[];
@@ -19,7 +19,7 @@ export default function AdminProductsManager({
   const [busy, startTransition] = useTransition();
   const [message, setMessage] = useState("");
   const [form, setForm] = useState({
-    name: "", slug: "", description: "", price: "", stock: "0",
+    name: "", slug: "", description: "", price: "", wholesalePrice: "", stock: "0",
     imageUrl: "", categorySlug: "", categoryName: "", newCategorySlug: "", size: "", color: "",
   });
 
@@ -30,13 +30,16 @@ export default function AdminProductsManager({
       const response = await fetch("/api/admin/products", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...form, price: Number(form.price), stock: Number(form.stock),
+          ...form,
+          price: Number(form.price),
+          wholesalePrice: form.wholesalePrice === "" ? null : Number(form.wholesalePrice),
+          stock: Number(form.stock),
           featured: false,
         }),
       });
       const data = await response.json();
       if (!response.ok || !data.ok) { setMessage(data.error || "فشل إنشاء المنتج."); return; }
-      setForm({ name: "", slug: "", description: "", price: "", stock: "0", imageUrl: "", categorySlug: "", categoryName: "", newCategorySlug: "", size: "", color: "" });
+      setForm({ name: "", slug: "", description: "", price: "", wholesalePrice: "", stock: "0", imageUrl: "", categorySlug: "", categoryName: "", newCategorySlug: "", size: "", color: "" });
       setMessage("تمت إضافة المنتج.");
       router.refresh();
     });
@@ -67,11 +70,12 @@ export default function AdminProductsManager({
     <div className="space-y-8" dir="rtl">
       <section className="rounded-2xl bg-white p-5 shadow-card md:p-6">
         <h2 className="text-lg font-black">إضافة منتج جديد</h2>
-        <p className="mt-1 text-xs text-ink/55">أدخل البيانات الأساسية. يمكن تعديل السعر والمخزون والصورة بعد الإضافة.</p>
+        <p className="mt-1 text-xs text-ink/55">أدخل البيانات الأساسية. يمكن تعديل الأسعار والمخزون والصورة بعد الإضافة.</p>
         <form onSubmit={createProduct} className="mt-5 grid gap-4 md:grid-cols-2">
           <Field label="اسم المنتج" value={form.name} onChange={(v) => setForm({ ...form, name: v })} required />
           <Field label="الرابط (Slug) — اختياري" value={form.slug} onChange={(v) => setForm({ ...form, slug: v })} />
           <Field label="السعر بالجنيه" type="number" value={form.price} onChange={(v) => setForm({ ...form, price: v })} required />
+          <Field label="سعر الجملة بالجنيه (اختياري)" type="number" value={form.wholesalePrice} onChange={(v) => setForm({ ...form, wholesalePrice: v })} />
           <Field label="المخزون المبدئي" type="number" value={form.stock} onChange={(v) => setForm({ ...form, stock: v })} />
           <Field label="رابط الصورة" value={form.imageUrl} onChange={(v) => setForm({ ...form, imageUrl: v })} />
           <label className="block text-xs font-bold text-ink/70">التصنيف *
@@ -124,6 +128,7 @@ function ProductEditor({ product, onSave, onArchive }: {
 }) {
   const [name, setName] = useState(product.name);
   const [price, setPrice] = useState(String(product.price));
+  const [wholesalePrice, setWholesalePrice] = useState(product.wholesalePrice == null ? "" : String(product.wholesalePrice));
   const [imageUrl, setImageUrl] = useState(product.images[0]?.url ?? "");
   const [featured, setFeatured] = useState(product.featured);
   const [newSize, setNewSize] = useState("");
@@ -136,7 +141,11 @@ function ProductEditor({ product, onSave, onArchive }: {
 
   async function saveChanges() {
     await onSave(product.id, {
-      name, price: Number(price), imageUrl, featured,
+      name,
+      price: Number(price),
+      wholesalePrice: wholesalePrice === "" ? null : Number(wholesalePrice),
+      imageUrl,
+      featured,
       variants: product.variants.map((v) => ({ id: v.id, stock: Number(stocks[v.id]) })),
       newVariants: newSize.trim() || newColor.trim()
         ? [{ size: newSize.trim(), color: newColor.trim(), stock: Number(newStock) }]
@@ -162,9 +171,10 @@ function ProductEditor({ product, onSave, onArchive }: {
         <button type="button" onClick={() => onArchive(product)} className="rounded-full border border-red-200 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-50">إخفاء المنتج</button>
       </div>
 
-      <div className="mt-4 grid gap-3 md:grid-cols-3">
+      <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
         <Field label="اسم المنتج" value={name} onChange={setName} />
         <Field label="السعر بالجنيه" type="number" value={price} onChange={setPrice} />
+        <Field label="سعر الجملة بالجنيه (اختياري)" type="number" value={wholesalePrice} onChange={setWholesalePrice} />
         <Field label="رابط الصورة الرئيسية" value={imageUrl} onChange={setImageUrl} />
       </div>
       {product.variants.length > 0 && (

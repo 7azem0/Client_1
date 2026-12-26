@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { cartKey, useCart } from "@/lib/cart";
 import { formatPrice } from "@/lib/products";
+import { whatsappUrl } from "@/lib/contact";
 
 export default function CartPage() {
   const items = useCart((s) => s.items);
@@ -187,7 +188,7 @@ export default function CartPage() {
                 `${window.location.origin}/cart`,
               ];
               window.open(
-                `https://wa.me/201149496290?text=${encodeURIComponent(lines.join("\n"))}`,
+                whatsappUrl(lines.join("\n")),
                 "_blank",
                 "noopener"
               );

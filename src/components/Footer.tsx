@@ -1,6 +1,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { whatsappUrl } from "@/lib/contact";
 
 const socials = [
   {
@@ -167,7 +168,7 @@ export default function Footer() {
             </a>
 
             <a
-              href={`https://wa.me/${contactPhone.replace("+", "")}`}
+              href={whatsappUrl()}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="تواصل معنا عبر واتساب (يفتح في نافذة جديدة)"

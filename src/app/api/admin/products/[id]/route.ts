@@ -32,6 +32,15 @@ export async function PATCH(request: Request, context: Context) {
       data.price = body.price;
     }
     if (body.compareAtPrice === null || (typeof body.compareAtPrice === "number" && body.compareAtPrice >= 0)) data.compareAtPrice = body.compareAtPrice;
+    if (body.wholesalePrice !== undefined) {
+      if (body.wholesalePrice === null || body.wholesalePrice === "") {
+        data.wholesalePrice = null;
+      } else if (typeof body.wholesalePrice === "number" && Number.isFinite(body.wholesalePrice) && body.wholesalePrice >= 0) {
+        data.wholesalePrice = body.wholesalePrice;
+      } else {
+        return NextResponse.json({ ok: false, error: "سعر الجملة يجب أن يكون رقمًا غير سالب أو فارغًا." }, { status: 400 });
+      }
+    }
     if (typeof body.featured === "boolean") data.featured = body.featured;
     if (body.visibility === "ACTIVE" || body.visibility === "HIDDEN") data.visibility = body.visibility;
     if (typeof body.slug === "string") {

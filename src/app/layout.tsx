@@ -5,6 +5,7 @@ import "@fontsource/cairo/900.css";
 import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import { whatsappUrl } from "@/lib/contact";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? "https://noor-store.example"),
@@ -94,7 +95,7 @@ export default function RootLayout({
         <Footer />
         {/* WhatsApp quick contact */}
         <a
-          href="https://wa.me/201149496290"
+          href={whatsappUrl()}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="تواصل معنا عبر واتساب"

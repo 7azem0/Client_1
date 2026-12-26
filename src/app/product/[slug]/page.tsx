@@ -205,6 +205,19 @@ export default async function ProductPage({
               )}
           </div>
 
+          {product.wholesalePrice != null && (
+            <div className="flex items-center justify-between gap-4 rounded-2xl border border-gold/30 bg-gold/5 px-4 py-3">
+              <div>
+                <div className="text-sm font-black text-ink">سعر الجملة</div>
+                <div className="mt-0.5 text-[11px] text-ink/55">للطلبات بالجملة</div>
+              </div>
+              <div className="text-xl font-black text-gold-dark">
+                {formatPrice(product.wholesalePrice)}{" "}
+                <span className="text-xs font-bold text-ink/60">ج.م</span>
+              </div>
+            </div>
+          )}
+
           {/* Description */}
           {product.description && (
             <p className="border-r-2 border-gold pr-4 text-sm leading-8 text-ink/70">

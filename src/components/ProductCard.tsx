@@ -90,6 +90,15 @@ export default function ProductCard({ product }: { product: Product }) {
             </span>
           )}
         </div>
+        {product.wholesalePrice != null && (
+          <div className="flex items-center justify-between gap-2 border-t border-stone-100 pt-2 text-[11px]">
+            <span className="font-bold text-ink/55">سعر الجملة</span>
+            <span className="font-black text-gold-dark">
+              {formatPrice(product.wholesalePrice)}{" "}
+              <span className="text-[10px] font-bold text-ink/50">ج.م</span>
+            </span>
+          </div>
+        )}
       </div>
     </Link>
   );

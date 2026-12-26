@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { useCart } from "@/lib/cart";
 import { formatPrice, type Product } from "@/lib/products";
-
-const WA_NUMBER = "201149496290";
+import { whatsappUrl } from "@/lib/contact";
 
 export default function AddToCartButton({ product }: { product: Product }) {
   const add = useCart((s) => s.add);
@@ -118,7 +117,7 @@ export default function AddToCartButton({ product }: { product: Product }) {
               `الإجمالي: ${formatPrice(product.price * qty)} ج.م`,
             ].filter(Boolean);
             window.open(
-              `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`,
+              whatsappUrl(lines.join("\n")),
               "_blank",
               "noopener"
             );

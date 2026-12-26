@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { WHATSAPP_DISPLAY_NUMBER, whatsappUrl } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "تواصل معنا",
@@ -41,12 +42,12 @@ export default function ContactPage() {
       {/* Quick contact */}
       <div className="mt-8 flex flex-wrap gap-3">
         <a
-          href="https://wa.me/201149496290"
+          href={whatsappUrl()}
           target="_blank"
           rel="noopener noreferrer"
           className="rounded-full bg-[#25D366] px-6 py-3 text-sm font-black text-white transition hover:opacity-90 active:scale-95"
         >
-          💬 واتساب: 01149496290
+          💬 واتساب: {WHATSAPP_DISPLAY_NUMBER}
         </a>
         <a
           href="tel:+201149496290"

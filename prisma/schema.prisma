@@ -226,6 +226,7 @@ model Product {
   subtitle       String?
   description    String?
   price          Decimal           @db.Decimal(10, 2)
+  wholesalePrice Decimal?          @db.Decimal(10, 2)
   compareAtPrice Decimal?          @db.Decimal(10, 2)
   visibility     ProductVisibility @default(ACTIVE)
   featured       Boolean           @default(false)

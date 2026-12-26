@@ -13,6 +13,8 @@ export type Product = {
   subtitle: string;
   description: string;
   price: number;
+  /** Optional manual wholesale price in EGP, set by an administrator. */
+  wholesalePrice?: number | null;
   compareAtPrice?: number;
   category: string;
   image: string | null;

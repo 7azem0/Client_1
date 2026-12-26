@@ -99,6 +99,10 @@ function mapProduct(
       record.compareAtPrice === null
         ? undefined
         : Number(record.compareAtPrice),
+    wholesalePrice:
+      record.wholesalePrice === null
+        ? undefined
+        : Number(record.wholesalePrice),
     category: record.categories[0]?.category.slug ?? "",
     image,
     sizes: [
