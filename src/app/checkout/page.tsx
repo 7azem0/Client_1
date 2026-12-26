@@ -40,7 +40,7 @@ const defaultPaymentMethods = [
   { id: "cod", label: "الدفع عند الاستلام", hint: "ادفع نقدًا عند وصول الطلب", enabled: true },
   { id: "vodafone", label: "فودافون كاش", hint: "تحويل عبر المحفظة", enabled: true },
   { id: "instapay", label: "إنستاباي", hint: "تحويل فوري", enabled: true },
-  { id: "card", label: "بطاقة بنكية", hint: "فيزا / ماستركارد (تجريبي)", enabled: true },
+  { id: "card", label: "بطاقة بنكية", hint: "فيزا / ماستركارد عبر Paymob", enabled: false },
 ];
 
 export default function CheckoutPage() {
@@ -53,6 +53,7 @@ export default function CheckoutPage() {
   const [mounted, setMounted] = useState(false);
   const [shippingConfig, setShippingConfig] = useState({ freeShippingThreshold: 1500, flatShipping: 75 });
   const [paymentMethods, setPaymentMethods] = useState(defaultPaymentMethods);
+  const [cardAvailable, setCardAvailable] = useState(false);
   useEffect(() => setMounted(true), []);
   const [form, setForm] = useState({
     name: "",
@@ -70,10 +71,15 @@ export default function CheckoutPage() {
       .then((settings) => {
         if (!active || !settings) return;
         if (settings.shipping) setShippingConfig(settings.shipping);
-        if (Array.isArray(settings.paymentMethods) && settings.paymentMethods.length) {
+        const cardAvailable = settings.cardAvailable === true;
+        setCardAvailable(cardAvailable);
+        if (Array.isArray(settings.paymentMethods)) {
+          const availableMethods = settings.paymentMethods.filter((method: { id: string; enabled: boolean }) =>
+            method.enabled && (method.id !== "card" || cardAvailable)
+          );
           setPaymentMethods(settings.paymentMethods);
-          setForm((current) => settings.paymentMethods.some((method: { id: string }) => method.id === current.payment)
-            ? current : { ...current, payment: settings.paymentMethods[0].id });
+          setForm((current) => availableMethods.some((method: { id: string }) => method.id === current.payment)
+            ? current : { ...current, payment: availableMethods[0]?.id ?? "" });
         }
       })
       .catch(() => undefined);
@@ -86,11 +92,18 @@ export default function CheckoutPage() {
   const subtotal = items.reduce((sum, i) => sum + i.price * i.qty, 0);
   const shipping = subtotal >= shippingConfig.freeShippingThreshold ? 0 : shippingConfig.flatShipping;
   const total = subtotal + shipping;
+  const availablePaymentMethods = paymentMethods.filter((method) =>
+    method.enabled && (method.id !== "card" || cardAvailable)
+  );
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
 
+    if (availablePaymentMethods.length === 0) {
+      setError("لا توجد طريقة دفع متاحة حاليًا. تواصل معنا لإكمال طلبك.");
+      return;
+    }
     if (!form.name.trim() || !form.phone.trim() || !form.address.trim()) {
       setError("من فضلك أكمل الاسم ورقم الهاتف والعنوان.");
       return;
@@ -310,7 +323,7 @@ export default function CheckoutPage() {
               طريقة الدفع
             </h2>
             <div className="grid gap-3 sm:grid-cols-2">
-              {paymentMethods.filter((m) => m.enabled).map((m) => (
+              {availablePaymentMethods.map((m) => (
                 <label
                   key={m.id}
                   className={`cursor-pointer rounded-xl border-2 p-4 transition ${
@@ -334,6 +347,11 @@ export default function CheckoutPage() {
                 </label>
               ))}
             </div>
+            {availablePaymentMethods.length === 0 && (
+              <p role="status" className="mt-4 rounded-xl bg-amber-50 p-3 text-xs font-bold leading-5 text-amber-800">
+                لا توجد طريقة دفع متاحة حاليًا. تواصل معنا لإكمال طلبك.
+              </p>
+            )}
             {form.payment === "cod" && (
               <p className="mt-4 rounded-xl bg-sand/70 p-3 text-[11px] font-bold leading-5 text-gold-dark">
                 سنتواصل معك لتأكيد الطلب قبل الشحن — هذا يضمن وصول طلبك فقط
@@ -403,7 +421,7 @@ export default function CheckoutPage() {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || availablePaymentMethods.length === 0}
             className="btn-primary w-full disabled:opacity-50"
           >
             {loading ? "جارٍ تأكيد الطلب..." : "تأكيد الطلب"}

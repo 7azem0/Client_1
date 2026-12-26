@@ -12,6 +12,11 @@ import {
   type OrderStatus,
 } from "./orderState";
 import { sendNotificationEmail } from "./mailer";
+import {
+  groupStockSelections,
+  normalizeStockOption,
+  resolveStockVariant,
+} from "./stock-core";
 
 /* Re-export shared state machine for server-side callers */
 export {
@@ -100,6 +105,7 @@ const PAYMENT_METHOD_TO_PG: Record<string, "CASH_ON_DELIVERY" | "VODAFONE_CASH" 
   vodafone: "VODAFONE_CASH",
   instapay: "INSTAPAY",
   card: "CARD",
+  paymob: "CARD",
 };
 
 const PAYMENT_METHOD_TO_JSON: Record<string, string> = {
@@ -241,92 +247,168 @@ export async function getLegacyJsonOrders(): Promise<Order[]> {
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
 }
 
+export class CheckoutStockError extends Error {
+  slug: string;
+  available: number;
+
+  constructor(slug: string, available: number, productName = slug) {
+    super(`Insufficient stock for ${productName}`);
+    this.name = "CheckoutStockError";
+    this.slug = slug;
+    this.available = available;
+  }
+}
+
+export type SaveOrderOptions = {
+  /** Checkout only: create the order and deduct stock in one transaction. */
+  deductStock?: boolean;
+  /** Hashed random capability; only checkout/recovery should supply this. */
+  accessToken?: { hash: string; expiresAt: Date };
+};
+
 export async function saveOrder(
   order: Order,
-  userId: string | null = null
+  userId: string | null = null,
+  options: SaveOrderOptions = {}
 ): Promise<void> {
-  // Resolve product/variant references (best effort — snapshots survive deletion).
-  const slugs = [...new Set(order.items.map((i) => i.slug).filter(Boolean))];
-  const products = slugs.length
-    ? await prisma.product.findMany({
-        where: { slug: { in: slugs } },
-        select: {
-          id: true,
-          slug: true,
-          variants: { select: { id: true, size: true, isActive: true } },
-        },
-      })
-    : [];
-  const bySlug = new Map(products.map((p) => [p.slug, p]));
-
+  const slugs = [...new Set(order.items.map((item) => item.slug).filter(Boolean))];
   const history =
     order.timeline && order.timeline.length > 0
       ? order.timeline
       : [{ status: order.status, at: order.createdAt, by: "system" }];
 
-  await prisma.order.create({
-    data: {
-      orderNumber: order.orderNumber,
-      userId,
-      status: order.status,
-      paymentStatus: initialPaymentStatus(order),
-      customerName: order.customer.name,
-      customerPhone: order.customer.phone,
-      customerEmail: order.customer.email || null,
-      governorate: order.customer.governorate,
-      street: order.customer.address,
-      deliveryNotes: order.customer.notes?.trim() || null,
-      paymentMethod: toPgPaymentMethod(order.customer.payment),
-      subtotal: order.subtotal,
-      shippingFee: order.shipping,
-      discount: 0,
-      total: order.total,
-      currency: order.currency || "EGP",
-      createdAt: new Date(order.createdAt),
-      updatedAt: new Date(order.updatedAt),
-      items: {
-        create: order.items.map((item) => {
-          const product = bySlug.get(item.slug);
-          const variant =
-            product?.variants.find((v) => v.isActive && v.size === (item.size ?? null)) ??
-            product?.variants.find((v) => v.isActive && v.size === null);
-          return {
-            ...(product ? { productId: product.id } : {}),
-            ...(variant ? { variantId: variant.id } : {}),
-            productName: item.name,
-            size: item.size ?? null,
-            color: item.color ?? null,
-            unitPrice: item.price,
-            quantity: item.qty,
-            lineTotal: item.price * item.qty,
-          };
-        }),
-      },
-      statusHistory: {
-        create: history.map((entry, idx) => ({
-          ...(idx > 0 ? { oldStatus: history[idx - 1].status } : {}),
-          newStatus: entry.status,
-          note: encodeHistoryNote(entry.by, entry.note),
-          createdAt: new Date(entry.at),
-        })),
-      },
-      ...(order.paymentRef
-        ? {
-            payments: {
-              create: [
-                {
-                  provider: "MANUAL",
-                  method: toPgPaymentMethod(order.customer.payment),
-                  amount: order.total,
-                  status: initialPaymentStatus(order) === "PAID" ? "PAID" : "PENDING",
-                  providerReference: order.paymentRef,
-                },
-              ],
+  await prisma.$transaction(async (tx) => {
+    // Read the catalog and write the order in the same transaction. In
+    // particular, do not resolve variant IDs before stock is locked/updated.
+    const products = slugs.length
+      ? await tx.product.findMany({
+          where: { slug: { in: slugs } },
+          select: {
+            id: true,
+            slug: true,
+            name: true,
+            visibility: true,
+            variants: {
+              select: { id: true, size: true, color: true, stock: true, isActive: true },
             },
-          }
-        : {}),
-    },
+          },
+        })
+      : [];
+    const bySlug = new Map(products.map((product) => [product.slug, product]));
+
+    if (options.deductStock) {
+      for (const item of groupStockSelections(order.items)) {
+        if (!Number.isInteger(item.qty) || item.qty < 1) {
+          throw new CheckoutStockError(item.slug, 0);
+        }
+        const product = bySlug.get(item.slug);
+        if (!product || product.visibility !== "ACTIVE") {
+          throw new CheckoutStockError(item.slug, 0);
+        }
+        const variant = resolveStockVariant(product.variants, item);
+        if (!variant) throw new CheckoutStockError(item.slug, 0, product.name);
+        if (variant.stock < item.qty) {
+          throw new CheckoutStockError(item.slug, variant.stock, product.name);
+        }
+        // Conditional decrement closes the read/update race between two
+        // checkouts; the transaction rolls back the order and all movements
+        // if any line cannot be fulfilled.
+        const updated = await tx.productVariant.updateMany({
+          where: { id: variant.id, stock: { gte: item.qty } },
+          data: { stock: { decrement: item.qty } },
+        });
+        if (updated.count !== 1) {
+          throw new CheckoutStockError(item.slug, 0, product.name);
+        }
+        await tx.inventoryMovement.create({
+          data: {
+            variantId: variant.id,
+            type: "SALE",
+            quantity: -item.qty,
+            reason: "checkout",
+            reference: order.orderNumber,
+          },
+        });
+      }
+    }
+
+    await tx.order.create({
+      data: {
+        orderNumber: order.orderNumber,
+        userId,
+        status: order.status,
+        paymentStatus: initialPaymentStatus(order),
+        customerName: order.customer.name,
+        customerPhone: order.customer.phone,
+        customerEmail: order.customer.email || null,
+        governorate: order.customer.governorate,
+        street: order.customer.address,
+        deliveryNotes: order.customer.notes?.trim() || null,
+        paymentMethod: toPgPaymentMethod(order.customer.payment),
+        subtotal: order.subtotal,
+        shippingFee: order.shipping,
+        discount: 0,
+        total: order.total,
+        currency: order.currency || "EGP",
+        accessTokenHash: options.accessToken?.hash ?? null,
+        accessTokenExpiresAt: options.accessToken?.expiresAt ?? null,
+        createdAt: new Date(order.createdAt),
+        updatedAt: new Date(order.updatedAt),
+        items: {
+          create: order.items.map((item) => {
+            const product = bySlug.get(item.slug);
+            const size = normalizeStockOption(item.size);
+            const color = normalizeStockOption(item.color);
+            const variant = product
+              ? resolveStockVariant(product.variants, { size, color })
+              : undefined;
+            return {
+              ...(product ? { productId: product.id } : {}),
+              ...(variant ? { variantId: variant.id } : {}),
+              productName: item.name,
+              size,
+              color,
+              unitPrice: item.price,
+              quantity: item.qty,
+              lineTotal: item.price * item.qty,
+            };
+          }),
+        },
+        statusHistory: {
+          create: history.map((entry, idx) => ({
+            ...(idx > 0 ? { oldStatus: history[idx - 1].status } : {}),
+            newStatus: entry.status,
+            note: encodeHistoryNote(entry.by, entry.note),
+            createdAt: new Date(entry.at),
+          })),
+        },
+        ...(order.paymentRef
+          ? {
+              payments: {
+                create: [
+                  {
+                    provider: "MANUAL",
+                    method: toPgPaymentMethod(order.customer.payment),
+                    amount: order.total,
+                    status: initialPaymentStatus(order) === "PAID" ? "PAID" : "PENDING",
+                    providerReference: order.paymentRef,
+                  },
+                ],
+              },
+            }
+          : {}),
+      },
+    });
   });
+
+  if (options.deductStock) {
+    try {
+      const { syncCatalogCache } = await import("./sync-catalog-cache");
+      await syncCatalogCache();
+    } catch (err) {
+      console.error("syncCatalogCache failed after checkout:", err);
+    }
+  }
 }
 
 /* ---------------- Checkout catalog + stock (PostgreSQL) ---------- */
@@ -337,7 +419,7 @@ export type CheckoutCatalogItem = {
   name: string;
   price: number;
   stock: number; // total across active variants
-  variants: Array<{ id: string; size: string | null; stock: number }>;
+  variants: Array<{ id: string; size: string | null; color: string | null; stock: number }>;
 };
 
 /** Live catalog for checkout validation: ACTIVE products with variant stock. */
@@ -356,7 +438,7 @@ export async function getCheckoutCatalog(
       price: true,
       variants: {
         where: { isActive: true },
-        select: { id: true, size: true, stock: true },
+        select: { id: true, size: true, color: true, stock: true },
       },
     },
   });
@@ -367,65 +449,63 @@ export async function getCheckoutCatalog(
       name: p.name,
       price: Number(p.price),
       stock: p.variants.reduce((s, v) => s + v.stock, 0),
-      variants: p.variants.map((v) => ({ id: v.id, size: v.size, stock: v.stock })),
+      variants: p.variants.map((v) => ({ id: v.id, size: v.size, color: v.color, stock: v.stock })),
     });
   }
   return result;
 }
 
 /**
- * Deducts purchased quantities from PostgreSQL variant stock and logs
- * SALE inventory movements, then refreshes the JSON compat catalog.
- * Call after the order row is persisted; failures are logged by caller.
+ * Standalone stock adjustment for non-checkout callers. Checkout should use
+ * saveOrder(..., { deductStock: true }) so the order and stock commit together.
+ * Conditional updates make this helper safe under concurrent adjustments too.
  */
 export async function deductStock(
-  items: Array<{ slug: string; size?: string | null; qty: number }>
+  items: Array<{ slug: string; size?: string | null; color?: string | null; qty: number }>
 ): Promise<void> {
-  const grouped = new Map<string, number>();
-  for (const item of items) {
-    const key = `${item.slug}::${item.size ?? ""}`;
-    grouped.set(key, (grouped.get(key) ?? 0) + item.qty);
-  }
-  if (grouped.size === 0) return;
+  const grouped = groupStockSelections(items);
+  if (grouped.length === 0) return;
 
   await prisma.$transaction(async (tx) => {
-    for (const [key, qty] of grouped) {
-      const sep = key.indexOf("::");
-      const slug = key.slice(0, sep);
-      const size = key.slice(sep + 2) || null;
+    for (const item of grouped) {
+      if (!Number.isInteger(item.qty) || item.qty < 1) {
+        throw new CheckoutStockError(item.slug, 0);
+      }
       const product = await tx.product.findUnique({
-        where: { slug },
+        where: { slug: item.slug },
         select: {
-          id: true,
-          variants: { select: { id: true, size: true, stock: true, isActive: true } },
+          name: true,
+          visibility: true,
+          variants: {
+            where: { isActive: true },
+            select: { id: true, size: true, color: true, stock: true },
+          },
         },
       });
-      if (!product) continue;
-      const variant =
-        product.variants.find((v) => v.isActive && v.size === size) ??
-        product.variants.find((v) => v.isActive && v.size === null) ??
-        product.variants.find((v) => v.isActive);
-      if (!variant) continue;
-      const newStock = Math.max(0, variant.stock - qty);
-      const delta = variant.stock - newStock;
-      if (delta <= 0) continue;
-      await tx.productVariant.update({
-        where: { id: variant.id },
-        data: { stock: newStock },
+      if (!product || product.visibility !== "ACTIVE") {
+        throw new CheckoutStockError(item.slug, 0);
+      }
+      const variant = resolveStockVariant(product.variants, item);
+      if (!variant || variant.stock < item.qty) {
+        throw new CheckoutStockError(item.slug, variant?.stock ?? 0, product.name);
+      }
+      const updated = await tx.productVariant.updateMany({
+        where: { id: variant.id, stock: { gte: item.qty } },
+        data: { stock: { decrement: item.qty } },
       });
+      if (updated.count !== 1) throw new CheckoutStockError(item.slug, 0, product.name);
       await tx.inventoryMovement.create({
         data: {
           variantId: variant.id,
           type: "SALE",
-          quantity: -delta,
-          reason: "checkout",
-          reference: slug,
+          quantity: -item.qty,
+          reason: "stock-adjustment",
+          reference: item.slug,
         },
       });
     }
   });
 
-  // Refresh data/products.json so JSON readers (sitemap/fallback) stay in sync.
   try {
     const { syncCatalogCache } = await import("./sync-catalog-cache");
     await syncCatalogCache();
@@ -497,6 +577,8 @@ export async function applyAction(
 ): Promise<{ ok: boolean; order?: Order; error?: string }> {
   try {
     const applied = await prisma.$transaction(async (tx) => {
+      // Serialize admin transitions with payment approval/webhook updates.
+      await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "orderNumber" = ${orderNumber} FOR UPDATE`;
       const row = await tx.order.findUnique({
         where: { orderNumber },
         include: orderInclude,
@@ -504,6 +586,13 @@ export async function applyAction(
       if (!row) return { ok: false as const, error: "ORDER_NOT_FOUND" };
 
       const status = fromPgStatus(row.status);
+
+      // Only COD may be marked paid by an administrator's generic action.
+      // Card payments require a verified Paymob callback; manual transfers
+      // require the dedicated proof-checked approval operation.
+      if (action === "pay" && row.paymentMethod !== "CASH_ON_DELIVERY") {
+        return { ok: false as const, error: "PAYMENT_VERIFICATION_REQUIRED" };
+      }
 
       // Idempotent pay: already PAID succeeds silently
       if (action === "pay" && status === "PAID") {

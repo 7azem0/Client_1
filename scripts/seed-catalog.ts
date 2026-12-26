@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma";
 import { categories as seedCategories, products as seedProducts } from "../src/lib/products";
+import { buildCatalogVariants } from "../src/lib/stock-core";
 
 /**
  * Seeds the PostgreSQL catalog from the canonical TS seed data
@@ -10,19 +11,32 @@ import { categories as seedCategories, products as seedProducts } from "../src/l
  * Usage: npm run db:seed   (requires DATABASE_URL and `npm run db:migrate`)
  */
 
-function buildVariants(product: {
-  sizes?: string[];
-  stock: number;
-}): { size: string | null; stock: number }[] {
-  const sizes = product.sizes ?? [];
-  if (sizes.length === 0) return [{ size: null, stock: product.stock }];
-  const base = Math.floor(product.stock / sizes.length);
-  let remainder = product.stock - base * sizes.length;
-  return sizes.map((size) => {
-    const stock = base + (remainder > 0 ? 1 : 0);
-    if (remainder > 0) remainder -= 1;
-    return { size, stock };
-  });
+type LegacyVariant = {
+  id: string;
+  size: string | null;
+  color: string | null;
+  sku: string | null;
+  isActive: boolean;
+  orderItems: Array<{ id: string }>;
+  inventoryMovements: Array<{ id: string }>;
+};
+
+function isUntouchedLegacyVariantSet(
+  variants: readonly LegacyVariant[],
+  seed: { sizes?: readonly string[] }
+): boolean {
+  const expectedSizes = seed.sizes?.length ? [...seed.sizes] : [null];
+  if (variants.length !== expectedSizes.length) return false;
+  return variants.every((variant) =>
+    variant.color === null &&
+    variant.sku === null &&
+    variant.isActive &&
+    variant.orderItems.length === 0 &&
+    variant.inventoryMovements.length === 0 &&
+    expectedSizes.filter((size) => size === variant.size).length === 1
+  ) && expectedSizes.every((size) =>
+    variants.filter((variant) => variant.size === size).length === 1
+  );
 }
 
 async function main() {
@@ -113,18 +127,37 @@ async function main() {
       }
     }
 
-    // variants with split stock (only if the product has none yet)
-    const variantCount = await prisma.productVariant.count({
+    // Fresh products get every selectable size/color combination. For an
+    // untouched legacy size-only set, rebuild only when no order or inventory
+    // history could be lost; customized/used variants are always preserved.
+    const existingVariants = await prisma.productVariant.findMany({
       where: { productId: product.id },
+      include: {
+        orderItems: { select: { id: true }, take: 1 },
+        inventoryMovements: { select: { id: true }, take: 1 },
+      },
     });
-    if (variantCount === 0) {
-      await prisma.productVariant.createMany({
-        data: buildVariants(seed).map((variant) => ({
-          productId: product.id,
-          size: variant.size,
-          stock: variant.stock,
-        })),
+    const variantData = (stock: number) => buildCatalogVariants({ ...seed, stock }).map((variant) => ({
+      productId: product.id,
+      size: variant.size,
+      color: variant.color,
+      stock: variant.stock,
+    }));
+
+    if (existingVariants.length === 0) {
+      await prisma.productVariant.createMany({ data: variantData(seed.stock) });
+    } else if (
+      seed.colors?.length &&
+      isUntouchedLegacyVariantSet(existingVariants, seed)
+    ) {
+      const currentStock = existingVariants.reduce((sum, variant) => sum + variant.stock, 0);
+      await prisma.$transaction(async (tx) => {
+        await tx.productVariant.deleteMany({
+          where: { id: { in: existingVariants.map((variant) => variant.id) } },
+        });
+        await tx.productVariant.createMany({ data: variantData(currentStock) });
       });
+      console.log(`✓ rebuilt legacy variants for ${seed.slug} with colors`);
     }
   }
   console.log(`✓ ${seedProducts.length} products (with images + variants)`);

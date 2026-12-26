@@ -47,7 +47,7 @@ export default function StoreSettingsForm({ shipping, paymentMethods }: {
           <span><span className="block text-sm font-black">{method.label}</span><span className="mt-1 block text-xs text-ink/50">{method.hint}</span></span>
         </label>)}
       </div>
-      <p className="mt-3 text-[11px] text-ink/45">تفعيل البطاقة البنكية لا يعني أن بوابة دفع حقيقية قد تم ربطها؛ خيارات الدفع غير المتصلة تظل تجريبية/يدوية.</p>
+      <p className="mt-3 text-[11px] text-ink/45">تظهر البطاقة للعملاء فقط بعد إعداد مفاتيح Paymob الحقيقية على الخادم. لا ترفع مفاتيح أو HMAC secret من هذه الشاشة؛ InstaPay وVodafone Cash يظلان تحويلًا يدويًا مع إيصال ومراجعة.</p>
     </section>
     {message && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm font-bold">{message}</p>}
     <button disabled={busy} className="btn-primary disabled:opacity-50">{busy ? "جارٍ الحفظ..." : "حفظ الإعدادات"}</button>

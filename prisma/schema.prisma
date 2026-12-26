@@ -336,6 +336,11 @@ model Order {
   total         Decimal       @db.Decimal(10, 2)
   currency      String        @default("EGP")
 
+  // Random, hashed capability for guest order tracking/payment access.
+  // Registered orders are authorized through userId instead.
+  accessTokenHash     String?   @unique
+  accessTokenExpiresAt DateTime? @db.Timestamptz(6)
+
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
 

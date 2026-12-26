@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrder, STATUS_AR } from "@/lib/db";
 import { formatPrice } from "@/lib/products";
+import { canAccessOrderPage } from "@/lib/order-access";
 
 export async function generateMetadata({
   params,
@@ -18,6 +19,28 @@ export default async function OrderStatusPage({
   params: Promise<{ orderNumber: string }>;
 }) {
   const { orderNumber } = await params;
+  // Use the same response for unknown and unauthorized order numbers so the
+  // page does not disclose whether another customer's order exists.
+  if (!(await canAccessOrderPage(orderNumber))) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16">
+        <div className="card p-6 text-center">
+          <h1 className="text-xl font-black">الدخول إلى الطلب غير متاح</h1>
+          <p className="mt-3 text-sm leading-7 text-ink/60">
+            لطلبات الضيوف، استخدم رابط الطلب من نفس المتصفح أو استعد الوصول
+            برقم الهاتف المسجل.
+          </p>
+          <Link
+            href={`/order/${encodeURIComponent(orderNumber)}/access`}
+            className="btn-primary mt-6 inline-flex"
+          >
+            استعادة الوصول
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   const order = await getOrder(orderNumber);
   if (!order) notFound();
 

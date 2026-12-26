@@ -11,6 +11,8 @@ import { formatPrice } from "@/lib/products";
 import { requireAdmin } from "@/lib/auth/authorization";
 import OrderActions from "@/components/admin/OrderActions";
 import PrintButton from "@/components/admin/PrintButton";
+import ManualPaymentActions from "@/components/admin/ManualPaymentActions";
+import { getPaymentAttempts } from "@/lib/payments";
 
 const statusStyles: Record<OrderStatus, string> = {
   PENDING_PAYMENT: "bg-amber-100 text-amber-800",
@@ -34,10 +36,19 @@ export default async function AdminOrderDetailPage({
   const order = await getOrder(orderNumber);
   if (!order) notFound();
 
-  const notifications = (await getNotifications()).filter(
+  const [notifications, paymentAttempts] = await Promise.all([
+    getNotifications(),
+    getPaymentAttempts(order.orderNumber),
+  ]);
+  const orderNotifications = notifications.filter(
     (n) => n.orderNumber === order.orderNumber
   );
-  const actions = allowedActions(order.status);
+  const actions = allowedActions(order.status).filter(
+    (action) => action !== "pay" || order.customer.payment === "cod"
+  );
+  const pendingManualPayment = paymentAttempts.find(
+    (payment) => payment.provider === "MANUAL" && payment.status === "PENDING"
+  );
 
   return (
     <div className="space-y-6">
@@ -130,6 +141,35 @@ export default async function AdminOrderDetailPage({
         </div>
 
         <div className="space-y-6">
+          {pendingManualPayment && (
+            <ManualPaymentActions
+              orderNumber={order.orderNumber}
+              payment={pendingManualPayment}
+            />
+          )}
+
+          {paymentAttempts.length > 0 && (
+            <div className="rounded-2xl bg-white p-6 shadow-card">
+              <h2 className="mb-4 text-base font-black">سجل محاولات الدفع</h2>
+              <ul className="space-y-3 text-xs">
+                {paymentAttempts.map((payment) => (
+                  <li key={payment.id} className="rounded-xl bg-stone-50 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-black">{payment.provider} — {payment.method}</span>
+                      <span className="font-bold">{payment.status}</span>
+                    </div>
+                    <div className="mt-1 text-ink/50" dir="ltr">
+                      {payment.providerReference ?? payment.id} • {formatPrice(payment.amount)} ج.م
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-[11px] leading-5 text-ink/45">
+                البطاقات لا تُعتمد يدويًا من هذه الشاشة؛ يعتمدها callback موقّع من Paymob فقط.
+              </p>
+            </div>
+          )}
+
           <div className="rounded-2xl bg-white p-6 shadow-card">
             <h2 className="mb-4 text-base font-black">إجراءات الحالة</h2>
             <OrderActions orderNumber={order.orderNumber} actions={actions} />
@@ -187,10 +227,10 @@ export default async function AdminOrderDetailPage({
 
           <div className="rounded-2xl bg-white p-6 shadow-card">
             <h2 className="mb-4 text-base font-black">
-              الإشعارات المرسلة ({notifications.length})
+              الإشعارات المرسلة ({orderNotifications.length})
             </h2>
             <ul className="space-y-3">
-              {notifications.map((n) => (
+              {orderNotifications.map((n) => (
                 <li key={n.id} className="rounded-xl bg-sand/50 p-3 text-[11px]">
                   <div className="font-black">
                     {n.channel === "EMAIL" ? "✉️ بريد" : "💬 واتساب"} — {n.subject}

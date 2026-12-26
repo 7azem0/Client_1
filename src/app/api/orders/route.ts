@@ -1,13 +1,25 @@
 import { NextResponse } from "next/server";
+import { randomBytes } from "node:crypto";
 import { getStoreCheckoutSettings } from "@/lib/store-settings";
 import { getRequestUser } from "@/lib/auth/authorization";
 import {
-  deductStock,
+  CheckoutStockError,
   getCheckoutCatalog,
   pushNotifications,
   saveOrder,
   type Order,
 } from "@/lib/db";
+import {
+  createOrderAccessToken,
+  orderAccessCookieName,
+  orderAccessCookieOptions,
+} from "@/lib/order-access";
+import { isPaymobConfigured } from "@/lib/paymob";
+import {
+  groupStockSelections,
+  normalizeStockOption,
+  resolveStockVariant,
+} from "@/lib/stock-core";
 
 type OrderBody = {
   customer: {
@@ -80,7 +92,11 @@ export async function POST(req: Request) {
 
   let body: OrderBody;
   try {
-    body = (await req.json()) as OrderBody;
+    const parsed: unknown = await req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return NextResponse.json({ ok: false, error: "Invalid order body" }, { status: 400 });
+    }
+    body = parsed as OrderBody;
   } catch {
     return NextResponse.json(
       { ok: false, error: "Invalid JSON body" },
@@ -89,9 +105,31 @@ export async function POST(req: Request) {
   }
 
   const { customer, items } = body;
+  if (
+    !customer || typeof customer !== "object" || Array.isArray(customer) ||
+    !Array.isArray(items)
+  ) {
+    return NextResponse.json({ ok: false, error: "Invalid order body" }, { status: 400 });
+  }
+  if (
+    typeof customer.name !== "string" ||
+    typeof customer.phone !== "string" ||
+    typeof customer.address !== "string" ||
+    typeof customer.payment !== "string" ||
+    (customer.email !== undefined && typeof customer.email !== "string") ||
+    (customer.notes !== undefined && typeof customer.notes !== "string")
+  ) {
+    return NextResponse.json({ ok: false, error: "Invalid customer data" }, { status: 400 });
+  }
   const storeSettings = await getStoreCheckoutSettings();
-  if (!storeSettings.paymentMethods.some((method) => method.id === customer?.payment)) {
+  if (!storeSettings.paymentMethods.some((method) => method.id === customer?.payment && method.enabled)) {
     return NextResponse.json({ ok: false, error: "طريقة الدفع المختارة غير متاحة حاليًا." }, { status: 400 });
+  }
+  if (customer?.payment === "card" && !isPaymobConfigured()) {
+    return NextResponse.json(
+      { ok: false, error: "الدفع بالبطاقة غير مفعّل حاليًا. اختر طريقة دفع أخرى." },
+      { status: 503 }
+    );
   }
   if (
     !customer?.name?.trim() ||
@@ -146,12 +184,15 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
-  for (const i of items) {
+  for (const item of items) {
     if (
-      !i?.slug ||
-      !Number.isInteger(Number(i.qty)) ||
-      Number(i.qty) < 1 ||
-      Number(i.qty) > 99
+      !item || typeof item !== "object" ||
+      typeof item.slug !== "string" || !item.slug.trim() ||
+      (item.size !== undefined && item.size !== null && typeof item.size !== "string") ||
+      (item.color !== undefined && item.color !== null && typeof item.color !== "string") ||
+      !Number.isInteger(Number(item.qty)) ||
+      Number(item.qty) < 1 ||
+      Number(item.qty) > 99
     ) {
       return NextResponse.json(
         { ok: false, error: "بيانات المنتجات غير صحيحة" },
@@ -165,11 +206,8 @@ export async function POST(req: Request) {
   const catalog = await getCheckoutCatalog(items.map((i) => i.slug));
 
   const requiredBySlug = new Map<string, number>();
-  const requiredByKey = new Map<string, number>(); // `${slug}::${size}`
-  for (const i of items) {
-    requiredBySlug.set(i.slug, (requiredBySlug.get(i.slug) ?? 0) + Number(i.qty));
-    const key = `${i.slug}::${i.size ?? ""}`;
-    requiredByKey.set(key, (requiredByKey.get(key) ?? 0) + Number(i.qty));
+  for (const item of items) {
+    requiredBySlug.set(item.slug, (requiredBySlug.get(item.slug) ?? 0) + Number(item.qty));
   }
 
   for (const [slug, qty] of requiredBySlug) {
@@ -185,16 +223,13 @@ export async function POST(req: Request) {
     }
   }
 
-  // Size-aware check: when a size is chosen it must exist with enough stock.
-  for (const [key, qty] of requiredByKey) {
-    const sep = key.indexOf("::");
-    const slug = key.slice(0, sep);
-    const size = key.slice(sep + 2);
-    if (!size) continue;
-    const product = catalog.get(slug);
-    const variant = product?.variants.find((v) => v.size === size);
-    if (!variant || qty > variant.stock) {
-      return returnStockError(product?.name ?? slug, variant?.stock ?? 0);
+  // Resolve the exact size/color variant before creating the order. The
+  // transactional stock update below repeats this check at commit time.
+  for (const item of groupStockSelections(items)) {
+    const product = catalog.get(item.slug);
+    const variant = product ? resolveStockVariant(product.variants, item) : undefined;
+    if (!product || !variant || item.qty > variant.stock) {
+      return returnStockError(product?.name ?? item.slug, variant?.stock ?? 0);
     }
   }
 
@@ -209,9 +244,9 @@ export async function POST(req: Request) {
       : storeSettings.shipping.flatShipping;
   const total = subtotal + shipping;
 
-  const orderNumber = `NOOR-${Date.now().toString(36).toUpperCase()}-${Math.floor(
-    1000 + Math.random() * 9000
-  )}`;
+  const orderNumber = `NOOR-${Date.now().toString(36).toUpperCase()}-${randomBytes(16)
+    .toString("hex")
+    .toUpperCase()}`;
   const now = new Date().toISOString();
   const isCod = customer.payment === "cod";
 
@@ -231,8 +266,8 @@ export async function POST(req: Request) {
       name: catalog.get(i.slug)?.name ?? i.name ?? i.slug,
       price: catalog.get(i.slug)?.price ?? 0,
       qty: Number(i.qty),
-      size: i.size ?? null,
-      color: i.color ?? null,
+      size: normalizeStockOption(i.size),
+      color: normalizeStockOption(i.color),
     })),
     subtotal,
     shipping,
@@ -253,25 +288,22 @@ export async function POST(req: Request) {
     ],
   };
 
+  const accessToken = createOrderAccessToken();
   try {
     const user = await getRequestUser(req);
-    await saveOrder(order, user?.id ?? null);
+    await saveOrder(order, user?.id ?? null, {
+      deductStock: true,
+      accessToken: { hash: accessToken.hash, expiresAt: accessToken.expiresAt },
+    });
   } catch (err) {
+    if (err instanceof CheckoutStockError) {
+      return returnStockError(err.slug, err.available);
+    }
     console.error("Failed to persist order:", err);
     return NextResponse.json(
       { ok: false, error: "Could not save order" },
       { status: 500 }
     );
-  }
-
-  // ---- Decrement stock in PostgreSQL for every purchased slug/size
-  try {
-    await deductStock(
-      items.map((i) => ({ slug: i.slug, size: i.size ?? null, qty: Number(i.qty) }))
-    );
-  } catch (err) {
-    // Non-fatal: order is saved; admin can adjust stock manually.
-    console.error("Failed to decrement stock:", err);
   }
 
   // ---- Initial order-placed notification (email + WhatsApp)
@@ -286,17 +318,24 @@ export async function POST(req: Request) {
     `[orders] new ${order.orderNumber} status=${order.status} total=${total} EGP`
   );
 
-  return NextResponse.json(
+  const response = NextResponse.json(
     {
       ok: true,
       orderNumber,
       total,
       status: order.status,
       requiresPayment: !isCod,
-      paymentUrl: isCod ? null : `/pay/${orderNumber}`,
+      paymentUrl: isCod ? null : `/pay/${encodeURIComponent(orderNumber)}`,
+      orderUrl: `/order/${encodeURIComponent(orderNumber)}`,
     },
     { status: 201 }
   );
+  response.cookies.set(
+    orderAccessCookieName(orderNumber),
+    accessToken.token,
+    orderAccessCookieOptions()
+  );
+  return response;
 }
 
 function returnStockError(name: string, stock: number) {

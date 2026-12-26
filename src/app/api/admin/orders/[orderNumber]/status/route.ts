@@ -20,6 +20,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ orderNumber: s
     return NextResponse.json({ ok: false, error: "Invalid body" }, { status: 400 });
   }
   const result = await applyAction(orderNumber, action, "admin", { note: note || undefined });
-  if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: result.error === "ORDER_NOT_FOUND" ? 404 : 409 });
+  if (!result.ok) {
+    const status = result.error === "ORDER_NOT_FOUND"
+      ? 404
+      : result.error === "PAYMENT_VERIFICATION_REQUIRED"
+        ? 403
+        : 409;
+    return NextResponse.json({ ok: false, error: result.error }, { status });
+  }
   return NextResponse.json({ ok: true, status: result.order!.status });
 }

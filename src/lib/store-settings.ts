@@ -10,7 +10,7 @@ export const DEFAULT_PAYMENT_METHODS = [
   { id: "cod", label: "الدفع عند الاستلام", hint: "ادفع نقدًا عند وصول الطلب", enabled: true },
   { id: "vodafone", label: "فودافون كاش", hint: "تحويل عبر المحفظة", enabled: true },
   { id: "instapay", label: "إنستاباي", hint: "تحويل فوري", enabled: true },
-  { id: "card", label: "بطاقة بنكية", hint: "فيزا / ماستركارد (تجريبي)", enabled: true },
+  { id: "card", label: "بطاقة بنكية", hint: "فيزا / ماستركارد عبر Paymob", enabled: true },
 ];
 
 export async function getStoreCheckoutSettings() {
@@ -31,10 +31,13 @@ export async function getStoreCheckoutSettings() {
       ? flatShipping : DEFAULT_SHIPPING.flatShipping,
   };
 
-  const methods = Array.isArray(rawPayments?.methods)
-    ? rawPayments.methods.filter((method): method is { id: string; label: string; hint: string; enabled: boolean } =>
+  const storedMethods = rawPayments?.methods;
+  const hasStoredMethodList = Array.isArray(storedMethods);
+  const methods = hasStoredMethodList
+    ? storedMethods.filter((method): method is { id: string; label: string; hint: string; enabled: boolean } =>
         typeof method === "object" && method !== null &&
         typeof (method as { id?: unknown }).id === "string" &&
+        DEFAULT_PAYMENT_METHODS.some((allowed) => allowed.id === (method as { id: string }).id) &&
         typeof (method as { label?: unknown }).label === "string" &&
         typeof (method as { hint?: unknown }).hint === "string" &&
         typeof (method as { enabled?: unknown }).enabled === "boolean")
@@ -43,6 +46,10 @@ export async function getStoreCheckoutSettings() {
   const enabledMethods = methods.filter((method) => method.enabled);
   return {
     shipping,
-    paymentMethods: enabledMethods.length ? enabledMethods : DEFAULT_PAYMENT_METHODS,
+    // An explicitly saved empty/disabled list must stay empty. Falling back to
+    // defaults here would silently re-enable methods the admin switched off.
+    paymentMethods: hasStoredMethodList || enabledMethods.length
+      ? enabledMethods
+      : DEFAULT_PAYMENT_METHODS,
   };
 }
