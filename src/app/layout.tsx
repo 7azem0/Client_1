@@ -57,7 +57,7 @@ const organizationLd = {
     {
       "@type": "PostalAddress",
       streetAddress:
-        "الموسكي — محل الشيخ شعبان، خلف بنك الإسكندرية، بجوار مسجد الكوثر",
+        "الموسكي — مكتب الشيخ شعبان، خلف بنك الإسكندرية، بجوار مسجد الكوثر",
       addressLocality: "القاهرة",
       addressCountry: "EG",
     },

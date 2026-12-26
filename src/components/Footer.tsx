@@ -34,7 +34,6 @@ const quickLinks = [
   { href: "/cart", label: "سلة التسوق" },
   { href: "/contact", label: "تواصل معنا" },
   { href: "/shipping", label: "الشحن والتوصيل" },
-  { href: "/returns", label: "سياسة الإرجاع" },
   { href: "/privacy", label: "سياسة الخصوصية" },
   { href: "/terms", label: "الشروط والأحكام" },
   { href: "/about", label: "من نحن" },
@@ -44,7 +43,7 @@ const branches = [
   {
     name: "الفرع الأول — الموسكي",
     address:
-      "محل الشيخ شعبان، خلف بنك الإسكندرية، بجوار مسجد الكوثر",
+      "مكتب الشيخ شعبان، خلف بنك الإسكندرية، بجوار مسجد الكوثر",
   },
   {
     name: "الفرع الثاني — باب الشعرية",
@@ -221,9 +220,14 @@ export default function Footer() {
               </span>
             </div>
 
-            <p className="mt-4 text-xs leading-6 text-cream/50">
-              يمكنك التواصل معنا عبر واتساب للاستفسار عن المنتجات والطلبات.
-            </p>
+            <a
+              href="https://t.me/alshaikh_shaaban"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 inline-block text-xs font-bold leading-6 text-gold-light underline hover:text-cream"
+            >
+              زوروا صفحة التليجرام
+            </a>
           </div>
         </div>
       </div>

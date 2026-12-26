@@ -128,9 +128,8 @@ export default function AddToCartButton({ product }: { product: Product }) {
         </button>
       )}
 
-      <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-bold text-ink/60">
+      <div className="grid grid-cols-2 gap-2 text-center text-[11px] font-bold text-ink/60">
         <div className="rounded-xl bg-sand/70 px-2 py-3">🚚 شحن سريع</div>
-        <div className="rounded-xl bg-sand/70 px-2 py-3">↩️ إرجاع 14 يوم</div>
         <div className="rounded-xl bg-sand/70 px-2 py-3">🔒 دفع آمن</div>
       </div>
     </div>

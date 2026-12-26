@@ -93,7 +93,6 @@ export default async function HomePage() {
 
             <div className="mt-8 flex flex-wrap gap-5 text-xs font-bold text-ink/60">
               <span>🚚 شحن لكل المحافظات</span>
-              <span>↩️ إرجاع خلال 14 يومًا</span>
               <span>💳 الدفع عند الاستلام</span>
             </div>
           </div>
@@ -134,10 +133,9 @@ export default async function HomePage() {
 
       {/* Trust bar */}
       <section className="border-b border-stone-200/70 bg-white">
-        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-4 px-4 py-6 text-center md:grid-cols-4 md:px-6">
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-4 px-4 py-6 text-center md:grid-cols-3 md:px-6">
           {[
             ["📦", "شحن سريع", "لكل محافظات مصر"],
-            ["↩️", "إرجاع سهل", "خلال 14 يومًا"],
             ["🔒", "دفع آمن", "محافظات وبطاقات"],
             ["💬", "دعم واتساب", "رد خلال ساعات"],
           ].map(([icon, title, subtitle]) => (
