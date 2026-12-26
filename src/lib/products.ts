@@ -1,4 +1,6 @@
 
+import { telegramProducts } from "./telegram-products";
+
 export type ProductVariant = {
   id: string;
   size: string | null;
@@ -18,6 +20,8 @@ export type Product = {
   compareAtPrice?: number;
   category: string;
   image: string | null;
+  /** All product photos, ordered with the primary image first. */
+  images?: string[];
   sizes?: string[];
   colors?: string[];
   featured?: boolean;
@@ -65,7 +69,7 @@ export const categories: {
   },
 ];
 
-export const products: Product[] = [
+const baseProducts: Product[] = [
   {
     id: "p1",
     slug: "thobe-al-fakhama-gift",
@@ -196,6 +200,8 @@ export const products: Product[] = [
     reviews: 33,
   },
 ];
+
+export const products: Product[] = [...baseProducts, ...telegramProducts];
 
 export function getProduct(slug: string): Product | undefined {
   return products.find((product) => product.slug === slug);

@@ -5,7 +5,8 @@ import { notFound } from "next/navigation";
 import AddToCartButton from "@/components/AddToCartButton";
 import SizeRecommendation from "@/components/SizeRecommendation";
 import ReviewForm from "@/components/ReviewForm";
-import ProductCard, { ProductImage } from "@/components/ProductCard";
+import ProductCard from "@/components/ProductCard";
+import ProductGallery from "@/components/ProductGallery";
 
 import { formatPrice } from "@/lib/products";
 import { getSizeChartEntry } from "@/lib/size-recommendation";
@@ -156,10 +157,10 @@ export default async function ProductPage({
 
       {/* Product information */}
       <div className="grid gap-8 md:grid-cols-2 md:gap-12">
-        {/* Product image */}
-        <div className="relative aspect-square overflow-hidden rounded-3xl bg-sand shadow-card ring-1 ring-black/5">
-          <ProductImage
-            src={product.image}
+        {/* Product image album */}
+        <div className="relative">
+          <ProductGallery
+            images={product.images?.length ? product.images : [product.image]}
             alt={product.name}
           />
 

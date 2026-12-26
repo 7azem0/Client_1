@@ -114,20 +114,29 @@ async function main() {
       });
     }
 
-    // primary image (only if the product has none yet)
-    if (seed.image) {
+    // Create the complete album only for a product that does not have images
+    // yet. This preserves admin-managed images when the seed is rerun.
+    const seedImageUrls = seed.images?.length
+      ? seed.images
+      : seed.image
+        ? [seed.image]
+        : [];
+    if (seedImageUrls.length > 0) {
       const imageCount = await prisma.productImage.count({
         where: { productId: product.id },
       });
       if (imageCount === 0) {
-        await prisma.productImage.create({
-          data: {
-            productId: product.id,
-            url: seed.image,
-            isPrimary: true,
-            altText: seed.name,
-          },
-        });
+        for (const [imageIndex, imageUrl] of seedImageUrls.entries()) {
+          await prisma.productImage.create({
+            data: {
+              productId: product.id,
+              url: imageUrl,
+              sortOrder: imageIndex,
+              isPrimary: imageIndex === 0,
+              altText: seed.name,
+            },
+          });
+        }
       }
     }
 

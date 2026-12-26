@@ -105,6 +105,7 @@ function mapProduct(
         : Number(record.wholesalePrice),
     category: record.categories[0]?.category.slug ?? "",
     image,
+    images: record.images.map((item) => item.url),
     sizes: [
       ...new Set(
         variants
