@@ -57,11 +57,8 @@ function uid(): string {
  * catalog fallback, seed). Live inventory lives in PostgreSQL. */
 
 export async function getProducts(): Promise<Product[]> {
-  try {
-    await fs.access(PRODUCTS_FILE);
-  } catch {
-    await writeJson(PRODUCTS_FILE, seedProducts);
-  }
+  // Reads must never write to the serverless filesystem. The seed is a safe
+  // fallback when the optional JSON compatibility cache is unavailable.
   return readJson<Product[]>(PRODUCTS_FILE, seedProducts);
 }
 

@@ -9,5 +9,15 @@ import { writeProducts } from "@/lib/db";
  */
 export async function syncCatalogCache(): Promise<void> {
   const products = await getCatalogProducts();
-  await writeProducts(products);
+  try {
+    await writeProducts(products);
+  } catch (error) {
+    // Vercel functions have a read-only filesystem. PostgreSQL remains the
+    // authoritative catalog, so a cache-write failure must not fail an admin
+    // mutation or checkout after the database transaction has succeeded.
+    console.warn(
+      "Catalog cache could not be written; PostgreSQL remains authoritative.",
+      error instanceof Error ? error.message : error,
+    );
+  }
 }
