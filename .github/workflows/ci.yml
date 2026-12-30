@@ -15,7 +15,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
@@ -28,6 +28,6 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          # Placeholder — build only needs the variable to exist
-          DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci_placeholder
+          # Empty build-only placeholder; the seeded catalog fallback is used.
+          DATABASE_URL: ""
           NEXT_TELEMETRY_DISABLED: "1"
