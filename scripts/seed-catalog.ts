@@ -1,7 +1,18 @@
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma";
-import { categories as seedCategories, products as seedProducts } from "../src/lib/products";
+import { categories as seedCategories, products as allSeedProducts } from "../src/lib/products";
+import { telegramProducts } from "../src/lib/telegram-products";
 import { buildCatalogVariants } from "../src/lib/stock-core";
+
+const baseOnly = process.argv.includes("--base-only");
+const telegramSlugs = new Set(telegramProducts.map((product) => product.slug));
+const seedProducts = baseOnly
+  ? allSeedProducts.filter((product) => !telegramSlugs.has(product.slug))
+  : allSeedProducts;
+
+if (baseOnly) {
+  console.log("Base-only mode: Telegram products will not be modified.");
+}
 
 /**
  * Seeds the PostgreSQL catalog from the canonical TS seed data
@@ -57,17 +68,32 @@ async function main() {
 
   for (const [index, slug] of categorySlugs.entries()) {
     const meta = categoryMeta.get(slug);
-    await prisma.category.upsert({
-      where: { slug },
-      update: { name: meta?.name ?? slug, sortOrder: index },
-      create: {
-        slug,
-        name: meta?.name ?? slug,
-        description: meta?.desc ?? null,
-        imageUrl: meta?.image ?? null,
-        sortOrder: index,
-      },
-    });
+    if (baseOnly) {
+      const existing = await prisma.category.findUnique({ where: { slug } });
+      if (!existing) {
+        await prisma.category.create({
+          data: {
+            slug,
+            name: meta?.name ?? slug,
+            description: meta?.desc ?? null,
+            imageUrl: meta?.image ?? null,
+            sortOrder: index,
+          },
+        });
+      }
+    } else {
+      await prisma.category.upsert({
+        where: { slug },
+        update: { name: meta?.name ?? slug, sortOrder: index },
+        create: {
+          slug,
+          name: meta?.name ?? slug,
+          description: meta?.desc ?? null,
+          imageUrl: meta?.image ?? null,
+          sortOrder: index,
+        },
+      });
+    }
   }
   console.log(`✓ ${categorySlugs.length} categories`);
 
@@ -182,9 +208,13 @@ async function main() {
   console.log(
     `Catalog ready: ${productTotal} products, ${categoryTotal} categories.`
   );
-  console.log(
-    "Note: data/products.json already holds the same seed — checkout stays in sync."
-  );
+  if (baseOnly) {
+    console.log("Base products seeded; Telegram products were left unchanged.");
+  } else {
+    console.log(
+      "Note: data/products.json already holds the same seed — checkout stays in sync."
+    );
+  }
 }
 
 main()

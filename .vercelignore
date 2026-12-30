@@ -1,0 +1,4 @@
+# Never upload local customer data or credentials
+data/
+.env*
+docker-compose.yml

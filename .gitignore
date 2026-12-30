@@ -18,3 +18,5 @@ Thumbs.db
 # Runtime data: do not upload customer or session records
 data/*.json
 data/payment-proofs/
+.vercel
+.env*

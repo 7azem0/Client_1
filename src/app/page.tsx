@@ -12,6 +12,23 @@ import {
 // appear on the homepage without a redeploy.
 export const revalidate = 300;
 
+async function getActiveBanner(now: Date) {
+  try {
+    return await prisma.banner.findFirst({
+      where: {
+        isActive: true,
+        AND: [
+          { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+          { OR: [{ endsAt: null }, { endsAt: { gte: now } }] },
+        ],
+      },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+    });
+  } catch {
+    return null;
+  }
+}
+
 export default async function HomePage() {
   const now = new Date();
   const [featuredProducts, allProducts, categories, activeBanner] =
@@ -19,18 +36,7 @@ export default async function HomePage() {
       getCatalogProducts({ featured: true }),
       getCatalogProducts(),
       getCatalogCategories(),
-      prisma.banner
-        .findFirst({
-          where: {
-            isActive: true,
-            AND: [
-              { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
-              { OR: [{ endsAt: null }, { endsAt: { gte: now } }] },
-            ],
-          },
-          orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
-        })
-        .catch(() => null),
+      getActiveBanner(now),
     ]);
 
   const minPriceByCategory = new Map<string, number>();
