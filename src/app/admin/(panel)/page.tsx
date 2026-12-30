@@ -2,10 +2,10 @@ import Link from "next/link";
 import {
   getNotifications,
   getOrders,
-  getProducts,
   STATUS_AR,
   type OrderStatus,
 } from "@/lib/db";
+import { getCatalogProducts } from "@/lib/catalog";
 import { formatPrice } from "@/lib/products";
 import { requireAdmin } from "@/lib/auth/authorization";
 
@@ -26,7 +26,7 @@ export default async function AdminDashboard() {
 
   const [orders, products, notifications] = await Promise.all([
     getOrders(),
-    getProducts(),
+    getCatalogProducts(),
     getNotifications(),
   ]);
 

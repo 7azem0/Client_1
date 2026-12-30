@@ -1,10 +1,10 @@
 import type { MetadataRoute } from "next";
-import { getProducts } from "@/lib/db";
+import { getCatalogProducts } from "@/lib/catalog";
 
 const BASE = process.env.SITE_URL ?? "https://noor-store.example";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const products = await getProducts();
+  const products = await getCatalogProducts();
 
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: BASE, lastModified: new Date(), changeFrequency: "daily", priority: 1 },

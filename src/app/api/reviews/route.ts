@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { addReview, getProduct, getReviews } from "@/lib/db";
+import { addReview, getReviews } from "@/lib/db";
+import { getCatalogProduct } from "@/lib/catalog";
 
 // ---------------------------------------------------------------------------
 // Review rate limiter: max 10 reviews / hour / IP.
@@ -83,7 +84,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const product = await getProduct(slug);
+  const product = await getCatalogProduct(slug);
   if (!product) {
     return NextResponse.json(
       { ok: false, error: "المنتج غير موجود" },

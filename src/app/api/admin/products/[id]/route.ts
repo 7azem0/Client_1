@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isAdminRequest } from "@/lib/auth/authorization";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { syncCatalogCache } from "@/lib/sync-catalog-cache";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -139,7 +138,6 @@ export async function PATCH(request: Request, context: Context) {
     });
 
     if (!updated) return NextResponse.json({ ok: false, error: "المنتج غير موجود." }, { status: 404 });
-    await syncCatalogCache();
     return NextResponse.json({ ok: true, product: updated });
   } catch (error) {
     if (error instanceof Error && error.message === "INVALID_IMAGE_URL") {
@@ -163,6 +161,5 @@ export async function DELETE(request: Request, context: Context) {
     data: { visibility: "HIDDEN", archivedAt: new Date(), featured: false },
   });
   if (!product.count) return NextResponse.json({ ok: false, error: "المنتج غير موجود." }, { status: 404 });
-  await syncCatalogCache();
   return NextResponse.json({ ok: true, archived: true });
 }

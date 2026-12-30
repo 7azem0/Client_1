@@ -3,7 +3,6 @@ import path from "path";
 import crypto from "crypto";
 import { prisma } from "./prisma";
 import type { Prisma } from "../../generated/prisma/client";
-import { products as seedProducts, type Product } from "./products";
 import {
   statusMessage,
   type Action,
@@ -28,7 +27,6 @@ export {
 export type { Action, Notification, Order, OrderStatus, TimelineEntry, OrderItem } from "./orderState";
 
 const DATA_DIR = path.join(process.cwd(), "data");
-const PRODUCTS_FILE = path.join(DATA_DIR, "products.json");
 const ORDERS_FILE = path.join(DATA_DIR, "orders.json");
 const NOTIFS_FILE = path.join(DATA_DIR, "notifications.json");
 
@@ -50,43 +48,6 @@ async function writeJson(file: string, data: unknown): Promise<void> {
 
 function uid(): string {
   return crypto.randomUUID();
-}
-
-/* --------------------------- Products --------------------------- */
-/* JSON catalog helpers remain as a compatibility cache (sitemap,
- * catalog fallback, seed). Live inventory lives in PostgreSQL. */
-
-export async function getProducts(): Promise<Product[]> {
-  // Reads must never write to the serverless filesystem. The seed is a safe
-  // fallback when the optional JSON compatibility cache is unavailable.
-  return readJson<Product[]>(PRODUCTS_FILE, seedProducts);
-}
-
-export async function getProduct(slug: string): Promise<Product | undefined> {
-  const list = await getProducts();
-  return list.find((p) => p.slug === slug);
-}
-
-export async function getFeatured(): Promise<Product[]> {
-  const list = await getProducts();
-  return list.filter((p) => p.featured);
-}
-
-/** Overwrites the JSON compatibility catalog (cache refresh). */
-export async function writeProducts(list: Product[]): Promise<void> {
-  await writeJson(PRODUCTS_FILE, list);
-}
-
-export async function updateProduct(
-  id: string,
-  patch: Partial<Pick<Product, "stock" | "price" | "featured" | "compareAtPrice" | "wholesalePrice">>
-): Promise<Product | null> {
-  const list = await getProducts();
-  const idx = list.findIndex((p) => p.id === id);
-  if (idx < 0) return null;
-  list[idx] = { ...list[idx], ...patch };
-  await writeJson(PRODUCTS_FILE, list);
-  return list[idx];
 }
 
 /* ----------------------------- Orders ---------------------------
@@ -397,15 +358,6 @@ export async function saveOrder(
       },
     });
   });
-
-  if (options.deductStock) {
-    try {
-      const { syncCatalogCache } = await import("./sync-catalog-cache");
-      await syncCatalogCache();
-    } catch (err) {
-      console.error("syncCatalogCache failed after checkout:", err);
-    }
-  }
 }
 
 /* ---------------- Checkout catalog + stock (PostgreSQL) ---------- */
@@ -502,13 +454,6 @@ export async function deductStock(
       });
     }
   });
-
-  try {
-    const { syncCatalogCache } = await import("./sync-catalog-cache");
-    await syncCatalogCache();
-  } catch (err) {
-    console.error("syncCatalogCache failed after stock deduction:", err);
-  }
 }
 
 /* ------------------------ State machine ------------------------- */

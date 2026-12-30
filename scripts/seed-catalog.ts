@@ -210,10 +210,6 @@ async function main() {
   );
   if (baseOnly) {
     console.log("Base products seeded; Telegram products were left unchanged.");
-  } else {
-    console.log(
-      "Note: data/products.json already holds the same seed — checkout stays in sync."
-    );
   }
 }
 

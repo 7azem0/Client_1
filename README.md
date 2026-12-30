@@ -1,17 +1,17 @@
 # الشيخ شعبان — Islamic Clothing Store (Shikh Shaban · Reyad Al-Salheen)
 
-Arabic RTL e-commerce storefront + admin panel built with **Next.js 16 (App Router, Turbopack) · TypeScript · Tailwind CSS · PostgreSQL (Prisma) for customer accounts**.
+Arabic RTL e-commerce storefront + admin panel built with **Next.js 16 (App Router, Turbopack) · TypeScript · Tailwind CSS · PostgreSQL (Prisma) for catalog, accounts, and orders**.
 
 > **Repo layout:** the app lives at the **repository root** (there is no `store/`
 > subfolder — run every command from here).
 
 ## Prerequisites
 
-- **Node.js 20+** (tested on Node 20.20) — check with `node --version`
+- **Node.js 22+** — check with `node --version`
 - npm 9+ (comes with Node)
-- **PostgreSQL 15+** — only needed for customer accounts (register/login).
-  Easiest way: Docker (below). The storefront, cart, checkout, and admin panel
-  work without a database (JSON persistence).
+- **PostgreSQL 15+** — required for customer accounts, the catalog, and orders.
+  Easiest way: Docker (below). The storefront can render from seed data without
+  a database; checkout and admin order management require PostgreSQL.
 
 ## Quick start (development)
 
@@ -19,12 +19,12 @@ Arabic RTL e-commerce storefront + admin panel built with **Next.js 16 (App Rout
 npm install                 # also runs `prisma generate` via postinstall
 ```
 
-Create `.env.local` (see `.env.example` for a full template):
+Create `.env.local` from the template, then set its values locally. Never commit
+real database, admin, payment, or email credentials:
 
 ```bash
-DATABASE_URL="postgresql://shikh_shaban_app:YOUR_PASSWORD@127.0.0.1:5432/shikh_shaban_store"
-ADMIN_PASSWORD=change-me
-SITE_URL=http://localhost:3000
+cp .env.example .env.local
+# Set DATABASE_URL and SITE_URL in .env.local.
 ```
 
 Start PostgreSQL and apply migrations — two options:
@@ -53,14 +53,15 @@ Open **http://localhost:3000**
 
 ### Without a database
 
-If `DATABASE_URL` is unset, everything except customer accounts still runs:
-the storefront, search, cart, checkout, order tracking, and the admin panel.
-`/login`, `/register`, and `/account` will not work until Postgres is up.
+If `DATABASE_URL` is unset, the storefront can render the seeded catalog for
+builds and previews. Customer accounts, checkout, order tracking, and admin
+order management require PostgreSQL; `/login`, `/register`, and `/account`
+will not work until Postgres is up.
 
 ## Admin panel
 
-- URL: **http://localhost:3000/admin** (redirects to `/admin/login`)
-- Admins are **database accounts now** (no `ADMIN_PASSWORD` env var):
+- URL: **http://localhost:3000/admin** (redirects unauthenticated users to login)
+- Admins use **database accounts** (the old admin password setting is obsolete):
   1. Register a normal account at `/register`
   2. Promote it (from the project folder):
 
@@ -97,9 +98,9 @@ npm start
 
 ```bash
 # 1. create .env next to docker-compose.yml (compose reads it automatically)
+# Set POSTGRES_PASSWORD to a strong unique value locally; do not commit .env.
 cat > .env <<'EOF'
-POSTGRES_PASSWORD=use-a-url-safe-password
-ADMIN_PASSWORD=your-strong-password
+POSTGRES_PASSWORD=
 SITE_URL=https://yourdomain.com
 EOF
 
@@ -108,8 +109,8 @@ docker compose up -d --build
 ```
 
 - The app container runs `prisma migrate deploy` on start, then `npm start`.
-- Named volumes persist **both** layers: Postgres data and the JSON store
-  files (`products/orders/notifications/sessions`) under `/app/data`.
+- Named volumes persist Postgres data and legacy JSON/payment-proof files
+  under `/app/data`; PostgreSQL remains authoritative for catalog and orders.
 - Health check: `GET /api/health` (built into the image).
 - Put a reverse proxy (nginx/caddy) in front for TLS.
 
@@ -119,8 +120,7 @@ docker compose up -d --build
 docker build -t shikh-shaban-store .
 docker run -d -p 3000:3000 \
   -v noor-data:/app/data \
-  -e DATABASE_URL="postgresql://user:pass@HOST:5432/shikh_shaban_store" \
-  -e ADMIN_PASSWORD=your-strong-password \
+  -e DATABASE_URL \
   -e SITE_URL=https://yourdomain.com \
   --name noor shikh-shaban-store
 ```
@@ -129,13 +129,15 @@ docker run -d -p 3000:3000 \
 
 1. Import this repo in Vercel (root = repo root).
 2. Provision a Postgres (Neon, Supabase, Vercel Postgres…) and set
-   `DATABASE_URL`, plus `ADMIN_PASSWORD` and `SITE_URL`, in project settings.
+   `DATABASE_URL` and `SITE_URL` in project settings. Admin access uses database
+   accounts; the old admin password setting is obsolete.
 3. Build command: default works — `postinstall` runs `prisma generate`.
    Run `npm run db:migrate` once against the new database (from your machine,
    pointing `DATABASE_URL` at it).
-4. Note: JSON-file persistence is **ephemeral on serverless** — for serious
-   traffic migrate `src/lib/db.ts` to PostgreSQL (the Prisma schema already
-   defines the target tables).
+4. PostgreSQL is authoritative for the catalog and orders. The old product JSON
+   cache is not read or written on Vercel; seed data is used only as a build-time
+   fallback when the database is unavailable. Legacy JSON notification/review
+   storage is ephemeral on serverless and should not be used for critical data.
 
 ### VPS / any Linux server
 
@@ -165,28 +167,29 @@ Put nginx/caddy in front for TLS; the app already sends security headers
 
 ## Data & fresh start
 
-Two persistence layers:
+PostgreSQL is authoritative for the catalog, customer accounts/sessions, and
+orders/payments. The Prisma schema and migrations are in `prisma/`; use
+`npm run db:migrate` and `npm run db:seed` for initial setup. Seeding does not
+replace or import the December Telegram catalog.
 
-**1. JSON files under `data/`** (storefront + admin — no database required):
+Legacy JSON files under `data/` remain only for compatibility features:
 
-| File | Contents |
+| File | Current use |
 |---|---|
-| `products.json` | catalog (auto-seeded on first run) |
-| `orders.json` | placed orders |
-| `notifications.json` | generated email/WhatsApp messages |
-| `sessions.json` | admin login sessions |
+| `orders.json` | one-shot legacy order import (`npm run db:orders-import`) |
+| `notifications.json` | legacy notification log |
+| `reviews.json` | legacy review/moderation storage |
+| `payment-proofs/` | private manual-payment receipts |
 
-Delete the `data/` folder to reset store data — it re-seeds automatically.
-(`data/*.json` is gitignored so customer/order records never enter git.)
-
-**2. PostgreSQL** (customer accounts): `User`, `Session`, `RateLimitBucket`
-tables via Prisma — see `prisma/schema.prisma`.
+The old `products.json` compatibility cache is no longer read or written. JSON
+files are gitignored and are not durable on Vercel; do not store critical data
+there. Deleting `data/` does not reset PostgreSQL.
 
 ## Environment variables
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DATABASE_URL` | — (unset = no accounts) | PostgreSQL connection string for customer accounts + catalog |
+| `DATABASE_URL` | — (required for accounts, catalog, and orders) | PostgreSQL connection string |
 | `SITE_URL` | `https://noor-store.example` | canonical URL for sitemap/SEO/JSON-LD |
 | `POSTGRES_PASSWORD` | — | docker-compose only: Postgres password (`.env`) |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` | — | real email sending (see below) |
@@ -194,9 +197,12 @@ tables via Prisma — see `prisma/schema.prisma`.
 Example (`.env.local`):
 
 ```
-DATABASE_URL=postgresql://shikh_shaban_app:secret@127.0.0.1:5432/shikh_shaban_store
+DATABASE_URL=
 SITE_URL=https://yourdomain.com
 ```
+
+Fill in `DATABASE_URL` locally from your database provider; do not commit the
+connection string or its password.
 
 ## Email notifications (real SMTP)
 
@@ -226,7 +232,7 @@ Meta WhatsApp Business Cloud API in `src/lib/mailer.ts`.
 - Full Arabic RTL storefront: home, catalog with filters + sort, search, PDP, cart, checkout
 - **Customer accounts**: register / login / account page (scrypt + Postgres sessions)
 - **Admin suite** (DB-based admin login): product CRUD with variants & stock, order management, customer accounts (activate/disable), **review moderation**, **homepage banners**, **store settings** (free-shipping threshold, shipping fees, payment methods) — see [ADMIN_SETUP_AR.md](./ADMIN_SETUP_AR.md)
-- **Product catalog in PostgreSQL** (authoritative) with compatibility sync to `data/products.json` for checkout; `npm run db:seed` loads the initial catalog
+- **Product catalog in PostgreSQL** (authoritative); `npm run db:seed` loads the initial catalog
 - **Product search** with Arabic normalization (أ/إ/آ → ا, ة →ه) in the header
 - Guest checkout with Egyptian phone validation, 27 governorates, COD/InstaPay/wallet/card options
 - **Server-side order integrity**: prices recomputed from the catalog, stock enforced & decremented, order rate limiting
@@ -240,7 +246,7 @@ Meta WhatsApp Business Cloud API in `src/lib/mailer.ts`.
 - Trust pages: contact (with branch map links), shipping, returns, privacy policies
 - Testimonials section, PWA manifest, print stylesheet
 - SEO: sitemap.xml, robots.txt, Product/Organization JSON-LD (with branch addresses + socials), Open Graph `ar_EG`
-- Persistence: JSON files for store data + PostgreSQL for customer accounts
+- Persistence: PostgreSQL for catalog/accounts/orders; limited legacy JSON compatibility features
 - CI: typecheck + production build on every push/PR (GitHub Actions)
 
 ## Project layout
@@ -250,23 +256,22 @@ Meta WhatsApp Business Cloud API in `src/lib/mailer.ts`.
   src/
     app/            # pages + API route handlers
     components/     # storefront + admin components
-    lib/            # data layer (JSON), cart, order state machine, auth + Prisma
+    lib/            # Prisma data layer, cart, order state machine, auth
   prisma/           # schema.prisma + SQL migrations
   public/products/  # product images
-  data/             # JSON persistence (generated, gitignored)
+  data/             # legacy JSON/payment-proof storage (generated, gitignored)
   scripts/          # test-auth.ts, test-db.ts (manual checks)
   docker-compose.yml, Dockerfile, docker-entrypoint.sh
   tailwind.config.ts, tsconfig.json, next.config.mjs, prisma7.config.ts
 ```
 
-## Architecture status (migration in progress)
+## Architecture status
 
-- **Storefront + admin** run on the JSON layer in `src/lib/db.ts` — fully
-  functional and production-verified.
-- **Customer accounts** run on PostgreSQL via Prisma (`src/lib/auth/*`).
-- The Prisma schema already defines the future commerce tables
-  (`Order`, `Payment`, `Review`, `ReturnRequest`, `InventoryMovement`, …) for
-  the planned migration of `db.ts` to Postgres — they are not wired yet.
+- **Catalog, customer accounts, sessions, and orders** use PostgreSQL via Prisma.
+- Seed products in `src/lib/products.ts` provide a build-time fallback when the
+  database is unavailable; they are not a runtime JSON cache.
+- Legacy JSON remains for the one-shot order import and notification/review
+  compatibility features. It is not used for product catalog persistence.
 
 ## Scripts & checks
 

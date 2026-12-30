@@ -2,8 +2,12 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
-import { categories as seedCategories, type Product } from "@/lib/products";
-import { getProducts, getReviews } from "@/lib/db";
+import {
+  categories as seedCategories,
+  products as seedProducts,
+  type Product,
+} from "@/lib/products";
+import { getReviews } from "@/lib/db";
 
 function logFallback(error: unknown): void {
   console.warn(
@@ -136,10 +140,10 @@ export async function getCatalogProducts(options?: {
     const records = await fetchProducts(options);
     return records.map(mapProduct);
   } catch (error) {
-    // Build-time / database-outage resilience: the JSON catalog keeps the
-    // storefront rendering (prerender, CI, Docker builds without a DB).
+    // Build-time / database-outage resilience: seed data keeps the storefront
+    // rendering (prerender, CI, Docker builds without a DB).
     logFallback(error);
-    let list = await getProducts();
+    let list = seedProducts;
     if (options?.featured !== undefined) {
       list = list.filter((p) => Boolean(p.featured) === options.featured);
     }
@@ -158,7 +162,7 @@ export async function getCatalogProduct(
     return records[0] ? mapProduct(records[0]) : null;
   } catch (error) {
     logFallback(error);
-    const product = (await getProducts()).find((p) => p.slug === slug);
+    const product = seedProducts.find((p) => p.slug === slug);
     return product ?? null;
   }
 }

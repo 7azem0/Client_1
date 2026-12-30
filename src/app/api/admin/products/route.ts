@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { isAdminRequest } from "@/lib/auth/authorization";
-import { syncCatalogCache } from "@/lib/sync-catalog-cache";
 
 function slugify(value: string) {
   return value.trim().toLowerCase()
@@ -98,7 +97,6 @@ export async function POST(request: Request) {
       },
       include: { images: true, variants: true, categories: { include: { category: true } } },
     });
-    await syncCatalogCache();
     return NextResponse.json({ ok: true, product }, { status: 201 });
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {

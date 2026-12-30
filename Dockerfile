@@ -1,5 +1,5 @@
 # ---- Build ----
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -14,12 +14,12 @@ COPY . .
 # Placeholder so Next.js can collect page data for auth routes at build time;
 # the real DATABASE_URL is supplied at runtime (-e / compose .env).
 ENV NEXT_TELEMETRY_DISABLED=1 \
-    DATABASE_URL="postgresql://build:build@127.0.0.1:5432/build_placeholder"
+    DATABASE_URL=""
 
 RUN npm run build && npm prune --omit=dev
 
 # ---- Runtime ----
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
@@ -42,8 +42,9 @@ COPY --from=build --chown=nextjs:nodejs /app/src ./src
 COPY --chown=nextjs:nodejs docker-entrypoint.sh ./
 RUN chmod +x /app/docker-entrypoint.sh
 
-# JSON store data (products, orders, notifications, admin sessions) —
-# mount a volume here to persist them across container restarts.
+# Legacy JSON data and private payment proofs — mount a volume here to persist
+# them across container restarts. PostgreSQL remains authoritative for catalog,
+# customer accounts, sessions, and orders.
 RUN mkdir -p /app/data && chown -R nextjs:nodejs /app/data
 VOLUME ["/app/data"]
 
